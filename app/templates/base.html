@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}구독 매니저{% endblock %}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap">
+<link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<header><a class="logo" href="/">구독 매니저</a>
+<nav>{% if user %}<a href="/dashboard">대시보드</a><a href="/subscriptions/new">구독 추가</a><a href="/logout">로그아웃</a>
+{% else %}<a href="/login">로그인</a><a class="btn dark" href="/signup">무료로 시작하기</a>{% endif %}</nav></header>
+<main>{% block body %}{% endblock %}</main>
+</body></html>

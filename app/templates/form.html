@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="card"><h1>{{ '구독 수정' if sub else '구독 추가' }}</h1>
+<form class="stack" method="post" action="{{ '/subscriptions/%d' % sub.id if sub else '/subscriptions' }}">
+{% if not sub %}<label>서비스 선택<select id="preset"><option value="">직접 입력</option><optgroup label="영상"><option value="넷플릭스" data-cat="영상">넷플릭스</option><option value="유튜브" data-cat="영상">유튜브</option><option value="디즈니+" data-cat="영상">디즈니+</option><option value="티빙" data-cat="영상">티빙</option></optgroup><optgroup label="AI"><option value="ChatGPT" data-cat="AI">ChatGPT</option><option value="Claude" data-cat="AI">Claude</option></optgroup><optgroup label="쇼핑·배달"><option value="쿠팡" data-cat="쇼핑·배달">쿠팡</option><option value="배달의민족" data-cat="쇼핑·배달">배달의민족</option></optgroup></select></label>{% endif %}
+<label>서비스명<input id="name" name="name" value="{{ sub.name if sub }}" required></label>
+<label>금액(원)<input type="number" min="0" name="amount" value="{{ sub.amount if sub }}" required></label>
+<label>결제 주기<select name="cycle"><option value="month" {{ 'selected' if sub and sub.cycle == 'month' }}>월</option><option value="year" {{ 'selected' if sub and sub.cycle == 'year' }}>연</option></select></label>
+<label>함께 내는 인원 수<input type="number" min="1" name="shared_count" value="{{ sub.shared_count if sub else 1 }}"></label>
+<label>카테고리<input id="category" name="category" value="{{ sub.category if sub else '기타' }}"></label>
+<label>다음 결제일<input type="date" name="next_billing_date" value="{{ sub.next_billing_date if sub and sub.next_billing_date }}"></label>
+<label>해지 페이지 주소<input type="url" name="cancel_url" placeholder="https://" value="{{ sub.cancel_url if sub and sub.cancel_url }}"></label>
+<button class="dark">저장하기</button></form></section>
+{% if not sub %}<script>
+document.getElementById('preset').addEventListener('change',function(e){var o=e.target.selectedOptions[0];if(!o.value)return;
+document.getElementById('name').value=o.value;document.getElementById('category').value=o.dataset.cat;});
+</script>{% endif %}
+{% if sub and sub.history|length > 1 %}
+<section class="card"><h2>가격 변동 이력</h2>
+{% for h in sub.history %}<div>{{ h.changed_at.strftime('%Y-%m-%d') }} · ₩{{ '{:,}'.format(h.amount) }}</div>{% endfor %}</section>
+{% endif %}
+{% endblock %}

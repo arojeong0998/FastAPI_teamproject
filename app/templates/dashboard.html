@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% macro cancel(s) %}
+{% if s.cancel_url %}<a class="btn dark" href="{{ s.cancel_url }}" target="_blank" rel="noopener">해지하러 가기</a>{% endif %}
+<form method="post" action="/subscriptions/{{ s.id }}/cancel"><button>해지 처리</button></form>
+{% endmacro %}
+{% block body %}
+<section class="card mint"><div>이번 달 내 부담 지출</div><div class="big">₩{{ '{:,}'.format(total) }}</div><div>구독 {{ subs|length }}개</div></section>
+<section class="card {{ 'warn' if over }}">
+<form class="row" method="post" action="/budget"><label for="b">월 예산(원)</label>
+<input id="b" type="number" min="0" name="monthly_budget" value="{{ user.monthly_budget if user.monthly_budget is not none }}"><button class="dark">저장</button></form>
+{% if over %}<p><b>예산을 ₩{{ '{:,}'.format(total - user.monthly_budget) }} 넘었어요!</b></p>
+{% elif user.monthly_budget is not none %}<p>예산까지 ₩{{ '{:,}'.format(user.monthly_budget - total) }} 남았어요.</p>{% endif %}
+</section>
+{% for s in unused %}<section class="card yellow"><b>{{ (today - s.last_used_at).days }}일째 사용하지 않았어요: {{ s.name }}</b>
+<p>해지하면 월 ₩{{ '{:,}'.format(s.monthly_share) }}을 아낄 수 있어요.</p>
+<div class="row">{{ cancel(s) }}<form method="post" action="/subscriptions/{{ s.id }}/use"><button>계속 유지</button></form></div></section>{% endfor %}
+{% for s in raised %}<section class="card"><b>{{ s.name }}</b> 가격이 처음보다 ₩{{ '{:,}'.format(s.price_change) }} 올랐어요.</section>{% endfor %}
+<h2>내 구독</h2>
+{% for s in subs %}
+<article class="card sub">
+<div><b>{{ s.name }}</b><small>{{ s.category }} · {{ '연' if s.cycle == 'year' else '월' }} 결제</small>
+{% if s.shared_count > 1 %}<small>{{ s.shared_count }}명이 나눠 내요 (인당 ₩{{ '{:,}'.format((s.amount / s.shared_count)|round|int) }})</small>{% endif %}
+{% if s.price_change %}<span class="tag">{{ '+' if s.price_change > 0 }}{{ '{:,}'.format(s.price_change) }}원 변동</span>{% endif %}</div>
+<div><b>₩{{ '{:,}'.format(s.monthly_share) }} / 월</b>
+{% if s.next_billing_date %}{% set d = (s.next_billing_date - today).days %}<small>{{ 'D-%d'|format(d) if d >= 0 else '결제일 지남' }}</small>{% endif %}</div>
+<div class="row" style="width:100%">
+<form method="post" action="/subscriptions/{{ s.id }}/use"><button>사용했어요</button></form>
+<a class="btn" href="/subscriptions/{{ s.id }}/edit">수정</a>{{ cancel(s) }}
+<form method="post" action="/subscriptions/{{ s.id }}/delete" onsubmit="return confirm('삭제할까요?')"><button>삭제</button></form></div>
+</article>
+{% else %}<p>아직 등록한 구독이 없어요. <a href="/subscriptions/new"><b>첫 구독 추가하기</b></a></p>{% endfor %}
+{% if cats %}<h2>카테고리별 지출</h2><section class="card">
+{% for c, v in cats.items() %}<div class="row" style="justify-content:space-between"><b>{{ c }}</b><span>₩{{ '{:,}'.format(v) }}</span></div>
+<div class="track"><div style="width:{{ (v * 100 // total) if total else 0 }}%"></div></div>{% endfor %}</section>{% endif %}
+{% endblock %}
