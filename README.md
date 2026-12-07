@@ -37,7 +37,7 @@ app/
 ├── models.py            # SQLAlchemy 모델 (User, Subscription, PriceHistory)
 ├── security.py          # 비밀번호 해시·검증
 ├── billing.py           # 가입일 → 다음 결제일 계산
-├── presets.py           # 자주 쓰는 서비스와 참고 가격
+├── presets.py           # 자주 쓰는 서비스와 참고 가격, 첫 화면 로고 띠 목록(LOGOS)
 ├── mail.py              # EmailSender(Protocol): ConsoleSender(기본) / SmtpSender, 보내는 이름·로고 첨부
 ├── emails.py            # 메일 본문(텍스트 + HTML) 만들기 → templates/email/
 ├── reminders.py         # 해지 알림 대상 찾기·발송(중복 방지)·매일 검사 스케줄러
@@ -59,8 +59,8 @@ app/
 │   ├── api.py           #   JSON API: /api/subscriptions/{id}/recommendations 등 (response_model → Swagger)
 │   └── reminders.py     #   /reminders/test, /reminders/run (본인 메일 테스트·지금 확인)
 ├── templates/           # Jinja2 HTML
-└── static/           # style.css, recommend.js(카드별 추천 팝업), logo.png, favicon
-tests/                   # pytest (106개)
+└── static/           # style.css, recommend.js(카드별 추천 팝업), logo.png, favicon, logos/(첫 화면 로고 띠)
+tests/                   # pytest (118개, 비동기 테스트 포함)
 ```
 
 요청 흐름: **router**가 폼 값을 받음 → **schema**(Pydantic)로 검증 → **crud**가 DB 처리 → **template**으로 화면 렌더링.
@@ -102,6 +102,25 @@ uvicorn app.main:app --reload
 ```
 
 `DATABASE_URL`이 없으면 `./dev.db`(SQLite)를 사용합니다. 서버가 시작될 때 테이블을 만들고, 예전 DB라면 `started_at` 컬럼을 추가해 기존 '다음 결제일'을 결제 기준일로 옮깁니다.
+
+## 첫 화면 로고 띠
+
+첫 화면 아래쪽에 `presets.py`의 서비스(영상·AI·쇼핑·배달·음악)가 왼쪽에서 오른쪽으로 천천히 흐릅니다. CSS 애니메이션만 쓰고, 마우스를 올리면 멈춥니다. 동작 줄이기 설정이면 멈춘 채 줄바꿈해서 보여 줍니다.
+
+공식 로고는 상표라서 직접 넣지 않았습니다. `app/static/logos/` 에 아래 이름으로 `.png` 또는 `.svg`를 넣으면 자동으로 그 이미지를 씁니다. 파일이 없으면 색 동그라미와 첫 글자가 대신 나옵니다. 정사각형, 64×64 이상, 투명 배경을 권장합니다.
+
+| 서비스 | 파일 이름 |
+|---|---|
+| 넷플릭스 | `netflix.png` |
+| 유튜브 프리미엄 | `youtube-premium.png` |
+| 디즈니+ | `disney-plus.png` |
+| 티빙 | `tving.png` |
+| ChatGPT | `chatgpt.png` |
+| Claude | `claude.png` |
+| 쿠팡 와우 | `coupang-wow.png` |
+| 배민클럽 | `baemin-club.png` |
+| 멜론 | `melon.png` |
+| 스포티파이 | `spotify.png` |
 
 ## 해지 알림 메일 설정
 
@@ -188,6 +207,21 @@ uvicorn app.main:app --reload
 생성형 AI 예시 이미지는 `ai-1.jpg` ~ `ai-5.jpg`(정사각형 권장)이며, 각 파일에 맞는 프롬프트는 `data.json`의 `ai` 항목에 있습니다. 파일이 없으면 대체 타일이 나와요.
 
 제목·순서·설명(`desc`)·이미지 파일 이름은 `app/recommend/data.json`에서 바꿀 수 있습니다. 이미지 저작권은 사용 목적(수업 발표)에 맞게 확인해 주세요.
+
+## 비동기 적용 범위
+
+강의에서 배운 비동기(async/await, httpx.AsyncClient, pytest-asyncio)를 **기다리는 시간이 생기는 곳**에만 적용했습니다. DB 계층은 동기로 두었습니다.
+
+| 영역 | 방식 | 위치 | 이유 |
+|---|---|---|---|
+| 해지 알림 스케줄러 | `async def` + `asyncio.create_task` + `await asyncio.sleep` | `app/main.py`(lifespan), `app/reminders.py`(reminder_loop) | 서버와 함께 계속 도는 백그라운드 작업. 동기인 DB·SMTP 작업은 `await asyncio.to_thread(...)`로 스레드에서 실행 |
+| 추천 JSON API | `async def` 핸들러, Provider 를 `await` | `app/routers/api.py` | 외부 API(TMDB)를 기다리는 동안 다른 요청을 처리. 구독 여러 개의 추천은 `asyncio.gather`로 동시에 생성 |
+| 추천 Provider | `async def recommend()` | `app/recommend/providers.py` | `TmdbVideoProvider`는 `httpx.AsyncClient`로 비동기 호출(시간 초과·인증 실패·서버 오류 처리). 정적 Provider는 바로 반환 |
+| 비동기 테스트 | `pytest-asyncio` + `httpx.AsyncClient(ASGITransport)` | `tests/test_api_async.py` | async 핸들러를 async 테스트로 검증. TMDB 호출은 `httpx.MockTransport`로 가짜 응답(성공·401·500·시간 초과) |
+| DB (SQLAlchemy) | **동기** `Session` | `app/db.py`, `app/cruds/` | 이번 범위에서는 바꾸지 않음. async 핸들러 안에서는 `run_in_threadpool`로 스레드에 넘겨 이벤트 루프가 막히지 않게 함 |
+| HTML 화면 라우트 | **동기** `def` | `app/routers/subscription.py` 등 | DB만 쓰는 화면이라 FastAPI가 스레드풀에서 실행. 테스트도 기존 동기 TestClient 사용 |
+
+DB까지 비동기로 바꾸려면 `create_async_engine` + `AsyncSession`(asyncpg/aiosqlite)과 CRUD 전체 수정이 필요해서, 이번에는 적용하지 않았습니다.
 
 ## 테스트
 
