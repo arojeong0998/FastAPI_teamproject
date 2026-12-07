@@ -8,6 +8,7 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 from .db import Base, Session, engine
 from .models import PriceHistory, Subscription, User
+from datetime import date, datetime, timedelta
 
 app = FastAPI()
 app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY", "dev-secret"))
@@ -170,4 +171,37 @@ def budget(monthly_budget: str = Form(""), user=Depends(current_user), s=Depends
     if user:
         user.monthly_budget = int(monthly_budget) if monthly_budget else None
         s.commit()
+    return go("/dashboard")
+
+@app.get("/demo")
+def demo(request: Request, s=Depends(get_db)):
+    email = "demo@demo.com"
+    old = s.scalar(select(User).where(User.email == email))
+    if old:  # 다시 누를 때마다 초기화 → 시연 반복 가능
+        for sub in s.scalars(select(Subscription).where(Subscription.user_id == old.id)).all():
+            s.delete(sub)
+        s.delete(old)
+        s.commit()
+    user = User(email=email, password_hash=hash_pw("demo1234"), monthly_budget=50000)
+    s.add(user)
+    s.flush()
+    t = date.today()
+    # (이름, 금액, 주기, 카테고리, 인원, 다음결제 D+, 마지막사용 N일 전, 해지URL, 이전금액)
+    rows = [
+        ("넷플릭스", 17000, "month", "영상", 4, 6, 3, "https://www.netflix.com/cancelplan", 13500),
+        ("티빙", 9900, "month", "영상", 1, 12, 41, "https://www.tving.com", None),
+        ("ChatGPT", 29000, "month", "AI", 1, 20, 1, "https://chatgpt.com", 27000),
+        ("쿠팡 와우", 59880, "year", "쇼핑·배달", 1, 90, 2, "https://www.coupang.com", None),
+        ("멜론", 10900, "month", "음악", 1, 3, 2, None, None),
+    ]
+    for name, amt, cyc, cat, n, nb, ago, url, prev in rows:
+        sub = Subscription(user_id=user.id, name=name, amount=amt, cycle=cyc, category=cat,
+                           shared_count=n, next_billing_date=t + timedelta(days=nb),
+                           last_used_at=t - timedelta(days=ago), cancel_url=url)
+        if prev:
+            sub.history.append(PriceHistory(amount=prev, changed_at=datetime.now() - timedelta(days=120)))
+        sub.history.append(PriceHistory(amount=amt))
+        s.add(sub)
+    s.commit()
+    request.session["uid"] = user.id
     return go("/dashboard")
