@@ -13,20 +13,26 @@ class Base(DeclarativeBase):
     pass
 
 
+# 기존 DB에 없을 수 있는 칸: (컬럼 이름, SQL 타입)
+NEW_COLUMNS = [("started_at", "DATE"), ("cancel_on", "DATE"), ("cancel_notified_at", "TIMESTAMP")]
+
+
 def migrate(eng=None) -> None:
-    """예전 DB(다음 결제일 컬럼만 있는 subscriptions 테이블)에 가입일 컬럼을 추가한다.
-    예전에 입력한 '다음 결제일'은 결제 기준일로 그대로 옮겨서 D-day가 이어지게 한다."""
+    """예전 DB의 subscriptions 테이블에 새로 생긴 칸을 추가한다 (데이터는 지우지 않음).
+    - started_at(가입일): 예전에 입력한 '다음 결제일'을 결제 기준일로 옮겨서 D-day가 이어지게 한다.
+    - cancel_on / cancel_notified_at: 해지 알림 메일용, 처음엔 비어 있음."""
     eng = eng or engine
     insp = inspect(eng)
     if "subscriptions" not in insp.get_table_names():
         return
     cols = {c["name"] for c in insp.get_columns("subscriptions")}
-    if "started_at" in cols:
-        return
     with eng.begin() as conn:
-        conn.execute(text("ALTER TABLE subscriptions ADD COLUMN started_at DATE"))
-        if "next_billing_date" in cols:
-            conn.execute(text("UPDATE subscriptions SET started_at = next_billing_date"))
+        for name, sql_type in NEW_COLUMNS:
+            if name in cols:
+                continue
+            conn.execute(text(f"ALTER TABLE subscriptions ADD COLUMN {name} {sql_type}"))
+            if name == "started_at" and "next_billing_date" in cols:
+                conn.execute(text("UPDATE subscriptions SET started_at = next_billing_date"))
 
 
 def get_db():

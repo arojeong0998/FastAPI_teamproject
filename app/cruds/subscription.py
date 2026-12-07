@@ -30,6 +30,8 @@ def create_subscription(s: Session, user: User, data: SubscriptionIn) -> Subscri
 def update_subscription(s: Session, sub: Subscription, data: SubscriptionIn) -> Subscription:
     if data.amount != sub.amount:
         sub.history.append(PriceHistory(amount=data.amount))  # 가격 변동 이력
+    if data.cancel_on != sub.cancel_on:
+        sub.cancel_notified_at = None   # 해지 예정일을 바꾸면 새 날짜에 다시 알림
     for k, v in data.model_dump().items():
         setattr(sub, k, v)
     s.commit()
