@@ -41,6 +41,7 @@ app/
 ├── mail.py              # EmailSender(Protocol): ConsoleSender(기본) / SmtpSender, 보내는 이름·로고 첨부
 ├── emails.py            # 메일 본문(텍스트 + HTML) 만들기 → templates/email/
 ├── reminders.py         # 해지 알림 대상 찾기·발송(중복 방지)·매일 검사 스케줄러
+├── finder/              # 구독 찾기: search.py(FinderProvider, StaticFinder) + data.json(서비스·작품)
 ├── recommend/           # 이번 주 추천
 │   ├── providers.py     #   RecommendationProvider(Protocol), StaticProvider, TmdbVideoProvider(준비 중)
 │   └── data.json        #   추천 데이터 (코드와 분리, 영상 TOP 5는 순위 고정)
@@ -48,7 +49,8 @@ app/
 ├── schemas/             # Pydantic 스키마 = 입력 검증
 │   ├── user.py          #   UserAuth(이메일·비밀번호), BudgetIn
 │   ├── subscription.py  #   SubscriptionIn(금액 ≥ 0, 주기 month|year, 날짜, URL …)
-│   └── recommendation.py #  RecGroup, RecItem (추천 API 응답 스키마)
+│   ├── recommendation.py #  RecGroup, RecItem (추천 API 응답 스키마)
+│   └── finder.py        #   FinderResult, FinderItem (구독 찾기 응답 스키마)
 ├── cruds/               # DB 읽기·쓰기 로직
 │   ├── user.py
 │   └── subscription.py  #   가격 이력, 해지/복구, 대시보드 합계 계산
@@ -56,11 +58,12 @@ app/
 │   ├── pages.py         #   /, /demo
 │   ├── auth.py          #   /signup, /login, /logout
 │   ├── subscription.py  #   /dashboard, /subscriptions…, /budget
+│   ├── finder.py        #   /finder (화면), /api/finder (JSON)
 │   ├── api.py           #   JSON API: /api/subscriptions/{id}/recommendations 등 (response_model → Swagger)
 │   └── reminders.py     #   /reminders/test, /reminders/run (본인 메일 테스트·지금 확인)
 ├── templates/           # Jinja2 HTML
 └── static/           # style.css, recommend.js(카드별 추천 팝업), logo.png, favicon, logos/(첫 화면 로고 띠)
-tests/                   # pytest (118개, 비동기 테스트 포함)
+tests/                   # pytest (134개, 비동기 테스트 포함)
 ```
 
 요청 흐름: **router**가 폼 값을 받음 → **schema**(Pydantic)로 검증 → **crud**가 DB 처리 → **template**으로 화면 렌더링.
@@ -102,6 +105,19 @@ uvicorn app.main:app --reload
 ```
 
 `DATABASE_URL`이 없으면 `./dev.db`(SQLite)를 사용합니다. 서버가 시작될 때 테이블을 만들고, 예전 DB라면 `started_at` 컬럼을 추가해 기존 '다음 결제일'을 결제 기준일로 옮깁니다.
+
+## 구독 찾기
+
+상단 메뉴의 **구독 찾기**(`/finder`)에서 하고 싶은 일이나 보고 싶은 작품을 검색하면 맞는 구독 서비스를 보여 줍니다. 로그인하지 않아도 검색할 수 있습니다.
+
+- 예: "영어 공부" → 스픽, 듀오링고 / "오징어 게임" → 넷플릭스 / "사진 백업" → Google One, iCloud+
+- 외부 API 없이 팀이 정리한 `app/finder/data.json`(서비스 19개, 작품 19개)에서 찾습니다. 띄어쓰기·대소문자는 무시합니다.
+- 순서: 작품 이름 > 서비스 이름 > 목적 키워드 > 카테고리 점수, 같으면 팀 평가가 높은 순, 그다음 싼 순.
+- 카드에는 월 참고 가격(기준일 표시)과 **팀 평가** 별점이 나옵니다. 별점은 팀원들이 써 보고 매긴 점수이며 공식 평점이 아닙니다.
+- **내 구독에 추가**를 누르면 구독 추가 폼으로 이동합니다. 서비스 목록(presets)에 있으면 그 서비스가 선택되고, 없으면 이름·금액·카테고리가 채워진 상태로 열립니다.
+- 같은 결과를 JSON으로: `GET /api/finder?q=영어 공부` (Swagger `/docs`에 스키마 표시).
+- 추천과 같은 구조라서 `FinderProvider`(Protocol)를 구현한 다른 클래스를 `get_finder()`에 끼우면 외부 API로 바꿀 수 있습니다.
+- 데이터 고치기: `data.json`의 `services`(가격·태그·팀 평가)와 `titles`(작품 → 볼 수 있는 서비스 id)를 수정하면 됩니다.
 
 ## 첫 화면 로고 띠
 
@@ -252,7 +268,8 @@ pytest -q
 | POST | `/logout` | 로그아웃 |
 | POST | `/demo` | 데모 계정 초기화 후 로그인 |
 | GET | `/dashboard` | 대시보드 |
-| GET | `/subscriptions/new` | 구독 추가 폼 |
+| GET | `/finder?q=` | 구독 찾기 (목적·작품으로 검색, 로그인 없이 가능) |
+| GET | `/subscriptions/new` | 구독 추가 폼 (`?preset=` 또는 `?name=&amount=&category=`로 미리 채움) |
 | POST | `/subscriptions` | 구독 추가 |
 | GET | `/subscriptions/{id}/edit` | 구독 수정 폼 (가격 변동 이력 포함) |
 | POST | `/subscriptions/{id}` | 구독 수정 |
@@ -261,6 +278,7 @@ pytest -q
 | POST | `/reminders/test` | 내 이메일로 테스트 메일 보내기 |
 | POST | `/reminders/run` | 해지 알림 검사를 지금 실행 (내 구독만) |
 | GET | `/reminders/preview?kind=reminder\|test` | 메일을 보내지 않고 HTML 디자인 미리보기 |
+| GET | `/api/finder?q=` | (JSON) 구독 찾기 결과 |
 | GET | `/api/recommendations` | (JSON) 해지하지 않은 내 구독별 이번 주 추천 |
 | GET | `/api/subscriptions/{id}/recommendations` | (JSON) 구독 하나의 추천. 남의 구독·해지한 구독은 404 |
 
