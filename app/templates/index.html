@@ -1,6 +1,49 @@
 {% extends "base.html" %}
 {% block main_class %}wide{% endblock %}
 {% block body %}
+{% if has_video %}
+{# 오프닝 영상: 첫 화면에 올 때마다(로고=홈 버튼 포함) 가운데에서 재생 → 끝나거나, 아무 곳이나 클릭하거나, Esc 를 누르면
+   블러 배경과 함께 사라짐.
+   동작 줄이기 설정이면 아예 안 보여 줌. 영상을 못 불러오거나 자동 재생이 막히면 바로 닫음 #}
+<div class="intro" id="intro" role="dialog" aria-modal="true" tabindex="-1" aria-label="구독 매니저 오프닝 영상 (클릭하거나 Esc를 누르면 닫혀요)">
+  <div class="intro-box">
+    <video id="intro-video" muted playsinline preload="auto" poster="/static/hero-poster.jpg">
+      <source src="/static/hero.mp4" type="video/mp4">
+    </video>
+  </div>
+</div>
+<script>
+  (function () {
+    var box = document.getElementById("intro"), v = document.getElementById("intro-video"), done = false;
+    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var prevFocus = document.activeElement;
+    function remove() {
+      box.remove(); document.documentElement.classList.remove("intro-lock");
+      document.removeEventListener("keydown", onKey, true);
+      if (prevFocus && prevFocus.focus && prevFocus !== document.body) prevFocus.focus();
+    }
+    function onKey(e) { if (e.key === "Escape") { e.preventDefault(); close(true); } }
+    function close(fade) {
+      if (done) return; done = true;
+      v.pause();
+      if (!fade) return remove();
+      box.classList.add("intro-out");
+      box.addEventListener("transitionend", remove, { once: true });
+      setTimeout(remove, 900);                       // transitionend 가 안 오는 경우 대비
+    }
+    if (reduce) return remove();
+    document.documentElement.classList.add("intro-lock");   // 재생 중 뒤 화면 스크롤 잠금
+    document.addEventListener("keydown", onKey, true);        // Esc → 닫기
+    box.addEventListener("click", function (e) {              // 영상·배경 어디를 눌러도 닫기 (뒤 화면엔 전달 안 함)
+      e.preventDefault(); e.stopPropagation(); close(true);
+    });
+    box.focus({ preventScroll: true });
+    v.addEventListener("ended", function () { close(true); });
+    v.addEventListener("error", function () { close(false); }, true);   // 영상 못 불러오면 바로 닫기
+    var p = v.play(); if (p && p.catch) p.catch(function () { close(false); });  // 자동 재생 막히면 바로 닫기
+  })();
+</script>
+{% endif %}
 <section class="hero landing">
   <h1>내 구독,<br>한눈에 관리해요!</h1>
   <p class="lead">흩어진 구독을 모아서, 매달 실제로 내는 금액만 보여 줘요.</p>

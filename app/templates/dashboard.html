@@ -7,6 +7,16 @@
   <a class="btn dark add-btn" href="/subscriptions/new">＋ 구독 추가</a>
 </div>
 
+{# 구독 카드의 '✨ 추천' 버튼 → 그 구독의 추천만 /api/subscriptions/{id}/recommendations 로 불러와 보여 준다 (static/recommend.js) #}
+<dialog id="rec-dialog" class="rec-dialog" aria-labelledby="rec-title">
+  <div class="rec-head">
+    <h2 id="rec-title"><span id="rec-name">추천</span> <small id="rec-meta"></small></h2>
+    <button type="button" class="rec-close" id="rec-close" aria-label="닫기">✕</button>
+  </div>
+  <div class="rec-body" id="rec-body" aria-live="polite"></div>
+  <p class="rec-note">발표용으로 직접 정리한 추천 목록이에요. 실시간 순위가 아니에요.</p>
+</dialog>
+
 <div class="dash">
   {# ---------- 왼쪽: 메인 = 구독 목록 ---------- #}
   <div class="dash-main">
@@ -17,6 +27,8 @@
       <div class="sub-info">
         <b class="sub-name">{{ s.name }}</b>
         <small>{{ s.category }} · {{ '연' if s.cycle == 'year' else '월' }} 결제{% if s.shared_count > 1 %} · {{ s.shared_count }}명 공유{% endif %}</small>
+        {% if s.cancel_on %}{% set cd = (s.cancel_on - today).days %}
+        <span class="tag red">{% if cd > 0 %}해지 예정 D-{{ cd }}{% elif cd == 0 %}오늘 해지 예정{% else %}해지 예정일 지남{% endif %}{% if s.cancel_notified_at %} · 메일 보냄{% endif %}</span>{% endif %}
         {% if s.price_change %}<span class="tag">{{ '+' if s.price_change > 0 }}{{ '{:,}'.format(s.price_change) }}원 변동</span>{% endif %}
       </div>
       <div class="sub-price">
@@ -24,6 +36,7 @@
         {% if s.next_billing_date %}{% set d = (s.next_billing_date - today).days %}<small>{{ '오늘 결제' if d == 0 else 'D-%d'|format(d) }} · {{ s.next_billing_date.month }}/{{ s.next_billing_date.day }}</small>{% endif %}
       </div>
       <div class="sub-actions row">
+        <button type="button" class="sm rec-card-btn" data-sid="{{ s.id }}" data-name="{{ s.name }}" aria-haspopup="dialog">✨ 추천</button>
         <a class="btn sm" href="/subscriptions/{{ s.id }}/edit">수정</a>
         {# 해지 주소는 DB에 저장된 값(서비스 목록에서 자동 저장). 없으면 해지 방법 검색으로 연결 #}
         {% if s.cancel_url %}<a class="btn sm" href="{{ s.cancel_url }}" target="_blank" rel="noopener">해지하러 가기 ↗</a>
@@ -87,6 +100,23 @@
       {% endfor %}
     </section>
     {% endif %}
+    <section class="card mail-card">
+      <div class="mail-head">
+        <h3>해지 알림 메일</h3>
+        {% if mail_backend == 'console' %}<span class="badge off">● 콘솔 모드</span>
+        {% else %}<span class="badge on">● 발송 켜짐{% if mail_provider %} ({{ mail_provider }}){% endif %}</span>{% endif %}
+      </div>
+      <p class="mail-desc">해지 예정일이 되면 아래 주소로 알림을 보내요.</p>
+      <p class="mail-to" title="{{ user.email }}">{{ user.email }}</p>
+      {% if mail_backend == 'console' %}
+      <p class="mail-warn">현재 콘솔 모드: 실제 메일은 발송되지 않아요. .env에 MAIL_BACKEND=smtp 설정이 필요해요.{% if mail_problem %}<small>원인: {{ mail_problem }}</small>{% endif %}</p>
+      {% endif %}
+      <div class="mail-btns">
+        <form method="post" action="/reminders/test"><button class="sm">테스트 메일</button></form>
+        <form method="post" action="/reminders/run"><button class="sm">지금 확인</button></form>
+      </div>
+    </section>
   </aside>
 </div>
+<script src="/static/recommend.js?v={{ css_v }}"></script>
 {% endblock %}

@@ -10,6 +10,7 @@ from ..cruds import user as user_crud
 from ..db import get_db
 from ..deps import current_user, error_message, flash, go, page
 from ..models import User
+from ..mail import EmailSender, get_mail_sender
 from ..presets import PRESETS, grouped
 from ..schemas.subscription import SubscriptionIn
 from ..schemas.user import BudgetIn
@@ -19,7 +20,7 @@ router = APIRouter(tags=["subscriptions"])
 
 def sub_form(preset: str = Form(""), name: str = Form(""), amount: str = Form(""),
              cycle: str = Form("month"), category: str = Form(""), shared_count: str = Form("1"),
-             started_at: str = Form("")) -> dict:
+             started_at: str = Form(""), cancel_on: str = Form("")) -> dict:
     """폼 값은 문자열 그대로 받고, 검증은 SubscriptionIn(Pydantic)에 맡긴다.
     해지 페이지 주소는 사용자가 입력하지 않고, 서비스 목록(presets.py)에 저장된 값을 쓴다."""
     p = PRESETS.get(preset)
@@ -27,8 +28,11 @@ def sub_form(preset: str = Form(""), name: str = Form(""), amount: str = Form(""
         name = preset
         category = category or p["category"]
     return dict(preset=preset, name=name, amount=amount, cycle=cycle, category=category,
-                shared_count=shared_count, started_at=started_at,
+                shared_count=shared_count, started_at=started_at, cancel_on=cancel_on,
                 cancel_url=(p["cancel_url"] or "") if p else "")
+
+
+PAST_CANCEL_MSG = "해지 예정일은 오늘 이후 날짜로 골라 주세요."
 
 
 def to_schema(raw: dict) -> SubscriptionIn:
@@ -42,12 +46,15 @@ def form_page(request: Request, user: User, sub=None, form=None, error=None, sta
 
 @router.get("/dashboard")
 def dashboard(request: Request, user: User | None = Depends(current_user),
-              s: Session = Depends(get_db)):
+              s: Session = Depends(get_db), sender: EmailSender = Depends(get_mail_sender)):
     if not user:
         return go("/login")
     subs = sub_crud.list_by_status(s, user, "active")
     canceled = sub_crud.list_by_status(s, user, "canceled")
     return page(request, "dashboard.html", user, subs=subs, canceled=canceled,
+                mail_backend=sender.backend, mail_desc=sender.describe(),
+                mail_problem=getattr(sender, "problem", None),
+                mail_provider=getattr(sender, "provider", ""),
                 **sub_crud.summarize(user, subs))
 
 
@@ -70,6 +77,8 @@ def create(request: Request, raw: dict = Depends(sub_form),
         data = to_schema(raw)
     except ValidationError as e:
         return form_page(request, user, form=raw, error=error_message(e), status_code=400)
+    if data.cancel_on and data.cancel_on < date.today():
+        return form_page(request, user, form=raw, error=PAST_CANCEL_MSG, status_code=400)
     sub_crud.create_subscription(s, user, data)
     return go("/dashboard")
 
@@ -93,6 +102,9 @@ def update(sid: int, request: Request, raw: dict = Depends(sub_form),
         data = to_schema(raw)
     except ValidationError as e:
         return form_page(request, user, sub=sub, form=raw, error=error_message(e), status_code=400)
+    # 해지 예정일을 '바꿀 때'만 과거 날짜를 막는다 (이미 알림이 간 예전 날짜는 그대로 둘 수 있게)
+    if data.cancel_on and data.cancel_on != sub.cancel_on and data.cancel_on < date.today():
+        return form_page(request, user, sub=sub, form=raw, error=PAST_CANCEL_MSG, status_code=400)
     sub_crud.update_subscription(s, sub, data)
     return go("/dashboard")
 
