@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import JSON, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .billing import next_billing
@@ -36,6 +36,10 @@ class Subscription(Base):
     user: Mapped[User] = relationship(back_populates="subscriptions")
     history: Mapped[list["PriceHistory"]] = relationship(
         order_by="PriceHistory.id", cascade="all, delete-orphan")
+    # 구독 일지: 구독을 지우면 일지도 함께 지운다
+    journal: Mapped[list["JournalEntry"]] = relationship(
+        back_populates="subscription", cascade="all, delete-orphan",
+        order_by=lambda: (JournalEntry.entry_date.desc(), JournalEntry.id.desc()))
 
     @property
     def monthly_share(self) -> int:
@@ -59,3 +63,20 @@ class PriceHistory(Base):
     subscription_id: Mapped[int] = mapped_column(ForeignKey("subscriptions.id"))
     amount: Mapped[int]
     changed_at: Mapped[datetime] = mapped_column(default=datetime.now)
+
+
+class JournalEntry(Base):
+    """구독 일지 한 줄. 공통 칸(제목·날짜)은 컬럼으로, 타입마다 다른 칸은 data(JSON)에 둔다.
+    kind: ott(본 작품) | ai(프롬프트) | language(표현) | basic(제목·메모)
+    data 예) ott: {"rating": 5, "review": "..."} / ai: {"prompt": "...", "tags": [...], "result": "..."}"""
+    __tablename__ = "journal_entries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subscription_id: Mapped[int] = mapped_column(
+        ForeignKey("subscriptions.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(String(200))     # 목록에 보이는 대표 문구 (작품명·프롬프트 앞부분·표현·제목)
+    entry_date: Mapped[date] = mapped_column(default=date.today)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(default=datetime.now)
+    updated_at: Mapped[datetime] = mapped_column(default=datetime.now, onupdate=datetime.now)
+    subscription: Mapped[Subscription] = relationship(back_populates="journal")

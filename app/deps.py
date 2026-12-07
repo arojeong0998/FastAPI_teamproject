@@ -42,6 +42,10 @@ FIELD_LABELS = {
     "cycle": "결제 주기", "category": "카테고리", "shared_count": "함께 내는 인원 수",
     "started_at": "가입일", "cancel_on": "해지 예정일", "cancel_url": "해지 페이지 주소",
     "monthly_budget": "월 예산",
+    # 구독 일지
+    "title": "제목", "rating": "별점", "review": "감상평", "watched_on": "본 날짜",
+    "prompt": "프롬프트", "tags": "용도·태그", "result": "결과 메모",
+    "expression": "표현", "meaning": "뜻", "example": "예문", "memo": "메모",
 }
 
 

@@ -36,6 +36,7 @@
         {% if s.next_billing_date %}{% set d = (s.next_billing_date - today).days %}<small>{{ '오늘 결제' if d == 0 else 'D-%d'|format(d) }} · {{ s.next_billing_date.month }}/{{ s.next_billing_date.day }}</small>{% endif %}
       </div>
       <div class="sub-actions row">
+        <a class="btn sm" href="/subscriptions/{{ s.id }}/journal">📒 일지{% if s.journal %} {{ s.journal|length }}{% endif %}</a>
         <button type="button" class="sm rec-card-btn" data-sid="{{ s.id }}" data-name="{{ s.name }}" aria-haspopup="dialog">✨ 추천</button>
         <a class="btn sm" href="/subscriptions/{{ s.id }}/edit">수정</a>
         {# 해지 주소는 DB에 저장된 값(서비스 목록에서 자동 저장). 없으면 해지 방법 검색으로 연결 #}

@@ -9,7 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from .db import Base, Session, engine, migrate
 from .mail import get_mail_sender, log_mail_config
 from .reminders import reminder_loop
-from .routers import api, auth, finder, pages, reminders, subscription
+from .routers import api, auth, finder, journal, pages, reminders, subscription
 
 
 @asynccontextmanager
@@ -34,6 +34,8 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 app.include_router(pages.router)
 app.include_router(auth.router)
+# 일지 라우터를 먼저: POST /subscriptions/{sid}/journal 이 /subscriptions/{sid}/{action} 에 먼저 걸리지 않게
+app.include_router(journal.router)
 app.include_router(subscription.router)
 app.include_router(api.router)
 app.include_router(finder.router)

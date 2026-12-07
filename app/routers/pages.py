@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..cruds import user as user_crud
 from ..db import get_db
 from ..deps import current_user, go, page
-from ..models import PriceHistory, Subscription, User
+from ..models import JournalEntry, PriceHistory, Subscription, User
 from ..billing import add_months
 from ..presets import PRESETS, logo_items
 from ..security import hash_pw
@@ -25,6 +25,18 @@ DEMO_ROWS = [
     ("멜론", 10900, "month", "음악", 1, 3, None),
 ]
 
+# 시연용 구독 일지: (타입, 대표 제목, 며칠 전, 타입별 data)
+DEMO_JOURNAL = {
+    "넷플릭스": [
+        ("ott", "폭싹 속았수다", 2, {"rating": 5, "review": "가족이랑 같이 보다가 다 같이 울었다."}),
+        ("ott", "흑백요리사", 9, {"rating": 4, "review": "요리 예능인데 서바이벌 긴장감이 대단함."}),
+    ],
+    "ChatGPT": [
+        ("ai", "회의록을 결론부터 3줄로 요약해 줘", 1,
+         {"prompt": "회의록을 결론부터 3줄로 요약해 줘\n할 일은 담당자와 마감일을 표로", "tags": ["요약", "업무"],
+          "result": "표로 달라고 하니 바로 공유하기 좋았다."}),
+    ],
+}
 
 @router.get("/favicon.ico", include_in_schema=False)
 def favicon():
@@ -62,6 +74,9 @@ def demo(request: Request, s: Session = Depends(get_db)):
             sub.history.append(PriceHistory(amount=prev,
                                             changed_at=datetime.now() - timedelta(days=120)))
         sub.history.append(PriceHistory(amount=amt))
+        for kind, title, days_ago, data in DEMO_JOURNAL.get(name, []):
+            sub.journal.append(JournalEntry(kind=kind, title=title, data=data,
+                                            entry_date=t - timedelta(days=days_ago)))
         s.add(sub)
     s.commit()
     request.session["uid"] = user.id

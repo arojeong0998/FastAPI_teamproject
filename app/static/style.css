@@ -257,3 +257,36 @@ details.more summary{cursor:pointer;font-weight:700}
 .finder-card .btn{margin-top:auto;align-self:flex-start}
 .finder-note{margin-top:8px}
 @media (max-width:560px){.finder-hero{padding:28px 16px}.finder-form button{padding:0 18px}}
+
+/* ---------- 구독 일지 ---------- */
+.journal-head .back{font-weight:700;color:#0B6B67}
+.journal-head h1{margin:6px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.journal-kind{font-family:'Noto Sans KR',sans-serif;font-size:16px;font-weight:700;padding:4px 14px;border:2px solid var(--ink);border-radius:999px;background:var(--mint)}
+.journal-sum{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:#333}
+.journal{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:20px;align-items:start}
+.journal-form{position:sticky;top:16px}
+.journal-form h2{margin:0 0 10px}
+textarea{background:#fff;border:3px solid var(--ink);border-radius:12px;padding:10px 14px;font-size:17px;font-family:inherit;resize:vertical;width:100%;box-sizing:border-box}
+.journal-form label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+.journal-form label small{display:inline;margin:0;font-weight:400}
+.rating-input{border:0;padding:0;margin:0}
+.rating-input legend{font-weight:700;padding:0;margin-bottom:2px}
+.rating-stars{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}
+.rating-input input{position:absolute;opacity:0;width:1px;height:1px}
+.rating-input label{font-size:34px;line-height:1;color:#ccc;cursor:pointer;font-weight:400}
+.rating-input input:checked ~ label,.rating-input label:hover,.rating-input label:hover ~ label{color:#F5A400}
+.rating-input input:focus-visible + label{outline:3px solid var(--mint);border-radius:6px}
+.journal-list{display:flex;flex-direction:column;gap:14px}
+.entry{display:flex;flex-direction:column;gap:8px}
+.entry.editing{background:#E6F8F7}
+.entry p{margin:0}
+.entry-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.entry-top h3{margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:22px;line-height:1.3}
+.entry-top time{margin-left:auto;color:#555;font-size:15px}
+.entry-tags{display:flex;flex-wrap:wrap;gap:6px}.tag.muted{background:#eee;color:#666}
+.entry-mean{font-size:18px;font-weight:700;color:#0B6B67}
+.entry-ex{font-style:italic;color:#333}
+.entry-prompt{margin:0;padding:12px 14px;background:var(--bg);border:2px dashed var(--ink);border-radius:12px;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:16px}
+.entry-actions{gap:8px}
+.journal-empty{padding:36px 20px}
+@media (max-width:860px){.journal{grid-template-columns:1fr}.journal-form{position:static}}

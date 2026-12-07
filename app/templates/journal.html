@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ sub.name }} {{ kind_label }} · 구독 매니저{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% macro stars(n) %}<span class="stars" aria-label="별점 5점 만점에 {{ n }}점">{% for i in range(5) %}{{ '★' if i < n else '☆' }}{% endfor %}</span>{% endmacro %}
+{% block body %}
+{% set f = form %}
+<div class="journal-head">
+  <a class="back" href="/dashboard">← 대시보드</a>
+  <h1>{{ sub.name }} <span class="journal-kind">{{ kind_label }}</span></h1>
+  <p class="journal-sum">
+    <span>기록 <b>{{ summary.count }}</b>개</span>
+    {% if summary.avg_rating %}<span>· 평균 {{ stars(summary.avg_rating|round|int) }} <b>{{ summary.avg_rating }}</b></span>{% endif %}
+    {% if summary.top_tags %}<span>· 자주 쓴 용도</span>{% for t in summary.top_tags %}<span class="tag">#{{ t }}</span>{% endfor %}{% endif %}
+  </p>
+</div>
+
+<div class="journal">
+  {# ---------- 작성·수정 폼: 구독 타입마다 칸이 다르다 ---------- #}
+  <section class="card journal-form" id="write">
+    <h2>{{ '기록 수정' if entry else '새 기록' }}</h2>
+    {% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+    <form class="stack" method="post" action="/subscriptions/{{ sub.id }}/journal{{ '/%d' % entry.id if entry }}">
+    {% set k = entry.kind if entry else kind %}
+    {% if k == 'ott' %}
+      <label>본 작품명<input name="title" maxlength="100" required value="{{ f.title or '' }}" placeholder="예: 오징어 게임 시즌3"></label>
+      <fieldset class="rating-input"><legend>별점</legend>
+        {# 오른쪽부터 5→1 로 두고 row-reverse 로 뒤집어, 고른 별의 왼쪽 별까지 CSS(~)로 채운다 #}
+        <div class="rating-stars">{% for n in range(5, 0, -1) %}<input type="radio" id="r{{ n }}" name="rating" value="{{ n }}" {{ 'checked' if f.rating|string == n|string }} {{ 'required' if n == 5 }}><label for="r{{ n }}" title="{{ n }}점"><span class="sr-only">{{ n }}점</span>★</label>{% endfor %}</div>
+      </fieldset>
+      <label>감상평<textarea name="review" maxlength="1000" rows="4" placeholder="어땠나요? 한 줄이라도 좋아요.">{{ f.review or '' }}</textarea></label>
+      <label>본 날짜<input type="date" name="watched_on" max="{{ today.isoformat() }}" value="{{ f.watched_on or today.isoformat() }}"></label>
+    {% elif k == 'ai' %}
+      <label>프롬프트<textarea name="prompt" maxlength="2000" rows="5" required placeholder="예: 다음 회의록을 3줄로 요약해 줘">{{ f.prompt or '' }}</textarea></label>
+      <label>용도·태그 <small>쉼표로 구분, 5개까지</small><input name="tags" maxlength="120" value="{{ f.tags or '' }}" placeholder="예: 요약, 과제, 코딩"></label>
+      <label>결과 메모<textarea name="result" maxlength="1000" rows="3" placeholder="결과가 어땠는지, 다음엔 뭘 바꿀지">{{ f.result or '' }}</textarea></label>
+    {% elif k == 'language' %}
+      <label>표현<input name="expression" maxlength="200" required value="{{ f.expression or '' }}" placeholder="예: break the ice"></label>
+      <label>뜻<input name="meaning" maxlength="200" required value="{{ f.meaning or '' }}" placeholder="예: 어색한 분위기를 깨다"></label>
+      <label>예문<textarea name="example" maxlength="500" rows="3" placeholder="예: He told a joke to break the ice.">{{ f.example or '' }}</textarea></label>
+    {% else %}
+      <label>제목<input name="title" maxlength="100" required value="{{ f.title or '' }}" placeholder="예: 이번 달 주문 정리"></label>
+      <label>메모<textarea name="memo" maxlength="1000" rows="4">{{ f.memo or '' }}</textarea></label>
+    {% endif %}
+    <div class="row">
+      <button class="dark">{{ '수정 저장' if entry else '기록하기' }}</button>
+      {% if entry %}<a class="btn" href="/subscriptions/{{ sub.id }}/journal">취소</a>{% endif %}
+    </div>
+    </form>
+  </section>
+
+  {# ---------- 기록 목록 ---------- #}
+  <section class="journal-list" aria-label="기록 목록">
+    {% for e in entries %}
+    <article class="card entry entry-{{ e.kind }}{{ ' editing' if entry and entry.id == e.id }}">
+      <div class="entry-top">
+        {% if e.kind == 'ott' %}
+          <h3>{{ e.title }}</h3>{{ stars(e.data.rating) }}
+        {% elif e.kind == 'language' %}
+          <h3 lang="en">{{ e.title }}</h3>
+        {% elif e.kind == 'ai' %}
+          <div class="entry-tags">{% for t in e.data.tags %}<span class="tag">#{{ t }}</span>{% else %}<span class="tag muted">태그 없음</span>{% endfor %}</div>
+        {% else %}
+          <h3>{{ e.title }}</h3>
+        {% endif %}
+        <time datetime="{{ e.entry_date.isoformat() }}">{{ e.entry_date.strftime('%Y.%m.%d') }}</time>
+      </div>
+      {% if e.kind == 'ott' and e.data.review %}<p class="entry-body">{{ e.data.review }}</p>
+      {% elif e.kind == 'language' %}<p class="entry-mean">{{ e.data.meaning }}</p>{% if e.data.example %}<p class="entry-ex" lang="en">“{{ e.data.example }}”</p>{% endif %}
+      {% elif e.kind == 'ai' %}<pre class="entry-prompt">{{ e.data.prompt }}</pre>{% if e.data.result %}<p class="entry-body"><b>결과</b> {{ e.data.result }}</p>{% endif %}
+      {% elif e.data.memo %}<p class="entry-body">{{ e.data.memo }}</p>{% endif %}
+      <div class="row entry-actions">
+        <a class="btn sm" href="/subscriptions/{{ sub.id }}/journal/{{ e.id }}/edit#write">수정</a>
+        <form method="post" action="/subscriptions/{{ sub.id }}/journal/{{ e.id }}/delete" onsubmit="return confirm('이 기록을 지울까요?')"><button class="sm ghost">삭제</button></form>
+      </div>
+    </article>
+    {% else %}
+    <div class="empty journal-empty">
+      <div class="empty-icon">📒</div>
+      <h2>아직 기록이 없어요</h2>
+      <p>{% if kind == 'ott' %}본 작품과 감상을 남겨 두면 구독값을 했는지 돌아볼 수 있어요.
+         {% elif kind == 'ai' %}잘 먹힌 프롬프트를 모아 두면 다음에 바로 다시 쓸 수 있어요.
+         {% elif kind == 'language' %}오늘 배운 표현을 적어 두면 나만의 단어장이 돼요.
+         {% else %}이 구독을 어떻게 썼는지 짧게 남겨 보세요.{% endif %}</p>
+    </div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
