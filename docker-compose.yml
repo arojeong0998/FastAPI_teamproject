@@ -4,7 +4,7 @@ services:
     ports: ["8000:8000"]
     environment:
       DATABASE_URL: postgresql+psycopg2://app:app@db:5432/subs
-      SECRET_KEY: change-me
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
     depends_on:
       db:
         condition: service_healthy

@@ -1,0 +1,91 @@
+from app.models import User
+
+
+def test_index_shows_landing(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "내 구독" in r.text
+
+
+def test_signup_then_dashboard(login, client):
+    login()
+    r = client.get("/dashboard")
+    assert r.status_code == 200
+    assert "이번 달 내 부담 지출" in r.text
+
+
+def test_duplicate_signup_is_rejected(login, client):
+    login()
+    r = client.post("/signup", data={"email": "a@test.com", "password": "secret12"})
+    assert r.status_code == 400
+    assert "이미 가입된 이메일" in r.text
+
+
+def test_email_is_case_insensitive(login, client, db_session):
+    login(email="Mixed@Test.com")
+    with db_session() as s:
+        assert s.query(User).one().email == "mixed@test.com"
+    client.post("/logout")
+    r = client.post("/login", data={"email": "MIXED@test.com", "password": "secret12"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+
+
+def test_wrong_password(login, client):
+    login()
+    client.post("/logout")
+    r = client.post("/login", data={"email": "a@test.com", "password": "wrong!!"})
+    assert r.status_code == 400
+    assert "맞지 않아요" in r.text
+
+
+def test_signup_validation(client):
+    r = client.post("/signup", data={"email": "not-an-email", "password": "longenough"})
+    assert r.status_code == 400
+
+
+def test_signup_password_needs_8_chars(client, db_session):
+    r = client.post("/signup", data={"email": "short@test.com", "password": "1234567"})
+    assert r.status_code == 400
+    assert "비밀번호는 8자 이상으로 입력해 주세요." in r.text
+    with db_session() as s:
+        assert s.query(User).count() == 0
+
+
+def test_signup_page_shows_password_hint_and_no_demo(client):
+    signup = client.get("/signup").text
+    assert "8자 이상" in signup
+    assert 'minlength="8"' in signup
+    for path in ("/", "/signup", "/login"):
+        assert "데모로 체험하기" not in client.get(path).text
+
+
+def test_old_short_password_can_still_login(client, db_session):
+    # 8자 규칙 이전에 가입한 계정도 로그인은 되어야 한다
+    from app.security import hash_pw
+    with db_session() as s:
+        s.add(User(email="old@test.com", password_hash=hash_pw("abc123")))
+        s.commit()
+    r = client.post("/login", data={"email": "old@test.com", "password": "abc123"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+
+
+def test_password_is_hashed(login, db_session):
+    login()
+    with db_session() as s:
+        user = s.query(User).one()
+    assert "secret12" not in user.password_hash
+    assert "$" in user.password_hash
+
+
+def test_logout_requires_post(login, client):
+    login()
+    assert client.get("/logout").status_code == 405
+    client.post("/logout")
+    assert client.get("/dashboard", follow_redirects=False).headers["location"] == "/login"
+
+
+def test_dashboard_requires_login(client):
+    r = client.get("/dashboard", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login"
