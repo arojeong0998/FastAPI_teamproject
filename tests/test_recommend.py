@@ -1,3 +1,4 @@
+import asyncio
 from datetime import date
 
 import pytest
@@ -10,6 +11,11 @@ from app.recommend.providers import (DISPLAY, RecommendationUnavailable,
 from app.routers.api import today
 
 FIXED_DAY = date(2026, 12, 7)     # 2026년 50주차 (ISO)
+
+
+def run(coro):
+    """동기 테스트에서 async Provider 결과를 받기 위한 도우미."""
+    return asyncio.run(coro)
 
 
 @pytest.fixture
@@ -53,7 +59,7 @@ def test_tmdb_backend_switch_and_stub():
     rec = build_recommender(video_backend="tmdb")
     assert isinstance(rec.providers["video"], TmdbVideoProvider)
     with pytest.raises(RecommendationUnavailable):
-        rec.providers["video"].recommend(Subscription(name="넷플릭스", category="영상"), FIXED_DAY)
+        run(rec.providers["video"].recommend(Subscription(name="넷플릭스", category="영상"), FIXED_DAY))
     assert isinstance(build_recommender(video_backend="static").providers["video"], StaticProvider)
 
 
@@ -107,7 +113,7 @@ def test_provider_failure_is_reported_per_group(login, client):
     """외부 API 하나가 실패해도 다른 구독 추천은 정상으로 나온다 (dependency_overrides 사용)."""
     class Broken:
         source = "broken"
-        def recommend(self, sub, day):
+        async def recommend(self, sub, day):
             raise RecommendationUnavailable("외부 API 응답 없음")
 
     rec = build_recommender(video_backend="static")
@@ -162,13 +168,13 @@ def test_video_top5_fixed_order_every_week():
     p = StaticProvider("video", load_data())
     sub = Subscription(name="넷플릭스", category="영상")
     for day in (FIXED_DAY, date(2026, 12, 14), date(2027, 3, 1)):    # 주가 바뀌어도 순서 그대로
-        assert [i["title"] for i in p.recommend(sub, day)["items"]] == TOP5
+        assert [i["title"] for i in run(p.recommend(sub, day))["items"]] == TOP5
 
 
 def test_video_image_missing_gives_none(monkeypatch, tmp_path):
     from app.recommend import providers
     monkeypatch.setattr(providers, "IMAGE_DIR", tmp_path)          # 이미지 폴더가 비어 있음
-    items = StaticProvider("video", load_data()).recommend(Subscription(name="x", category="영상"), FIXED_DAY)["items"]
+    items = run(StaticProvider("video", load_data()).recommend(Subscription(name="x", category="영상"), FIXED_DAY))["items"]
     assert all(i["image"] is None for i in items)                   # → 화면에서 대체 타일
 
 
@@ -176,7 +182,7 @@ def test_video_image_url_when_file_exists(monkeypatch, tmp_path):
     from app.recommend import providers
     (tmp_path / "video-1.jpg").write_bytes(b"jpg")
     monkeypatch.setattr(providers, "IMAGE_DIR", tmp_path)
-    items = StaticProvider("video", load_data()).recommend(Subscription(name="x", category="영상"), FIXED_DAY)["items"]
+    items = run(StaticProvider("video", load_data()).recommend(Subscription(name="x", category="영상"), FIXED_DAY))["items"]
     assert items[0]["image"] == "/static/recommend/video-1.jpg" and items[1]["image"] is None
 
 
@@ -205,7 +211,7 @@ def test_dashboard_note_is_honest(login, client):
 # ---------- 배달 사진 카드 + AI 예시 이미지 ----------
 
 def test_delivery_menu_fixed_with_photos():
-    items = StaticProvider("delivery", load_data()).recommend(Subscription(name="배민클럽", category="쇼핑·배달"), FIXED_DAY)["items"]
+    items = run(StaticProvider("delivery", load_data()).recommend(Subscription(name="배민클럽", category="쇼핑·배달"), FIXED_DAY))["items"]
     assert [i["title"] for i in items] == ["치킨", "떡볶이", "샐러드", "피자", "마라탕"]
     assert [i["image"] for i in items] == [f"/static/recommend/delivery-{n}.jpg" for n in range(1, 6)]
 
@@ -213,7 +219,7 @@ def test_delivery_menu_fixed_with_photos():
 def test_ai_prompts_have_optional_image_slots(monkeypatch, tmp_path):
     from app.recommend import providers
     monkeypatch.setattr(providers, "IMAGE_DIR", tmp_path)          # 아직 이미지가 없을 때
-    items = StaticProvider("ai", load_data()).recommend(Subscription(name="ChatGPT", category="AI"), FIXED_DAY)["items"]
+    items = run(StaticProvider("ai", load_data()).recommend(Subscription(name="ChatGPT", category="AI"), FIXED_DAY))["items"]
     assert 3 <= len(items) <= 5
     assert all(i["prompt"] and "image" in i and i["image"] is None for i in items)   # → 대체 타일
 

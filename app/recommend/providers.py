@@ -3,9 +3,14 @@
 카테고리마다 RecommendationProvider 하나를 둔다. 지금은 data.json의 예시(큐레이션) 데이터를
 쓰는 StaticProvider뿐이지만, 나중에 외부 API(예: 영상 → TMDB)로 바꾸려면 같은 Protocol을
 구현한 클래스를 만들어 get_recommender()에 끼우기만 하면 된다.
+
+recommend()는 async 메서드다. 외부 API를 부르는 Provider(TMDB)는 httpx.AsyncClient 로
+await 하는 동안 이벤트 루프가 다른 요청을 처리할 수 있다. 정적 데이터 Provider는 바로 돌려준다.
 """
 import json
 import os
+
+import httpx
 from datetime import date
 from pathlib import Path
 from typing import Protocol
@@ -59,7 +64,7 @@ def rotate(items: list, today: date, n: int = TOP_N) -> list:
 class RecommendationProvider(Protocol):
     source: str   # 데이터 출처 표시용: "static" | "tmdb" ...
 
-    def recommend(self, sub: Subscription, today: date) -> dict:
+    async def recommend(self, sub: Subscription, today: date) -> dict:
         """{"title": str, "items": [{"title", "desc"?, "prompt"?}...]} 를 돌려준다."""
         ...
 
@@ -79,7 +84,8 @@ class StaticProvider:
         self.kind = kind
         self.data = data[kind]
 
-    def recommend(self, sub: Subscription, today: date) -> dict:
+    async def recommend(self, sub: Subscription, today: date) -> dict:
+        # 파일에서 읽어 둔 데이터를 고르기만 하므로 기다릴(await) 일이 없다
         items = self.data["items"]
         picked = items[:TOP_N] if self.data.get("fixed") else rotate(items, today)
         return {"title": self.data["title"],
@@ -88,20 +94,45 @@ class StaticProvider:
 
 
 class TmdbVideoProvider:
-    """영상 추천을 TMDB 같은 외부 API에서 받아오기 위한 자리.
+    """영상 추천을 TMDB API(이번 주 인기 TV)에서 받아온다. RECOMMEND_VIDEO_BACKEND=tmdb 로 켠다.
 
-    RECOMMEND_VIDEO_BACKEND=tmdb 로 켤 수 있지만 아직 실제 호출은 구현하지 않았다.
-    구현할 때: httpx.AsyncClient 로 /trending/tv/week 호출 → 캐시 → 실패하면 RecommendationUnavailable.
+    httpx.AsyncClient 로 비동기 호출 → 응답을 기다리는 동안 서버는 다른 요청을 처리한다.
+    키가 없거나, 시간 초과·인증 실패·서버 오류면 RecommendationUnavailable 을 던지고
+    API 는 그 구독의 추천만 "불러오지 못했어요"로 표시한다.
+    (기본 설정은 static 이라 발표 화면에는 팀이 정리한 목록이 나온다)
     """
     source = "tmdb"
+    URL = "https://api.themoviedb.org/3/trending/tv/week"
+    IMAGE = "https://image.tmdb.org/t/p/w185"
 
-    def __init__(self, api_key: str | None):
+    def __init__(self, api_key: str | None, timeout: float = 5.0,
+                 transport: httpx.AsyncBaseTransport | None = None):
         self.api_key = api_key
+        self.timeout = timeout
+        self.transport = transport      # 테스트에서 httpx.MockTransport 로 바꿔 끼움
 
-    def recommend(self, sub: Subscription, today: date) -> dict:
+    async def recommend(self, sub: Subscription, today: date) -> dict:
         if not self.api_key:
             raise RecommendationUnavailable("TMDB_API_KEY가 설정되지 않았어요.")
-        raise RecommendationUnavailable("TMDB 연동은 아직 준비 중이에요.")
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout, transport=self.transport) as client:
+                r = await client.get(self.URL, params={"api_key": self.api_key, "language": "ko-KR"})
+                r.raise_for_status()
+                results = r.json().get("results", [])
+        except httpx.TimeoutException:
+            raise RecommendationUnavailable("영상 추천 서버의 응답이 늦어요. 잠시 후 다시 시도해 주세요.")
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 401:
+                raise RecommendationUnavailable("TMDB_API_KEY가 올바르지 않아요.")
+            raise RecommendationUnavailable(f"영상 추천 서버 오류예요. ({e.response.status_code})")
+        except (httpx.HTTPError, ValueError):
+            raise RecommendationUnavailable("영상 추천 서버에 연결하지 못했어요.")
+        items = [{"title": x.get("name") or x.get("title") or "제목 없음",
+                  "image": self.IMAGE + x["poster_path"] if x.get("poster_path") else None}
+                 for x in results[:TOP_N]]
+        if not items:
+            raise RecommendationUnavailable("영상 추천 결과가 비어 있어요.")
+        return {"title": "이번 주 인기 TV (TMDB)", "items": items}
 
 
 def load_data() -> dict:
@@ -114,10 +145,10 @@ class Recommender:
     def __init__(self, providers: dict[str, RecommendationProvider]):
         self.providers = providers
 
-    def for_subscription(self, sub: Subscription, today: date) -> tuple[str, RecommendationProvider, dict]:
+    async def for_subscription(self, sub: Subscription, today: date) -> tuple[str, RecommendationProvider, dict]:
         kind = kind_of(sub)
         provider = self.providers.get(kind) or self.providers["generic"]
-        return kind, provider, provider.recommend(sub, today)
+        return kind, provider, await provider.recommend(sub, today)
 
 
 def build_recommender(video_backend: str | None = None) -> Recommender:
