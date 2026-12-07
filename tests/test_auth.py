@@ -27,6 +27,24 @@ def test_landing_without_video_file(client, monkeypatch):
     assert "hero.mp4" not in html and 'id="intro"' not in html and "무료로 시작하기" in html
 
 
+def test_landing_has_logo_marquee(client):
+    from app.presets import PRESETS
+    html = client.get("/").text
+    assert 'class="marquee"' in html and "marquee-track" in html
+    assert html.count('class="marquee-list"') == 2 and 'aria-hidden="true"' in html   # 두 번째 줄은 숨김
+    for name in PRESETS:                       # 모든 카테고리의 서비스가 들어감
+        assert html.count(f'<span class="logo-name">{name}</span>') == 2
+
+
+def test_logo_items_use_file_when_present(tmp_path):
+    from app.presets import PRESETS, logo_items
+    (tmp_path / "netflix.png").write_bytes(b"x")
+    items = {it["name"]: it for it in logo_items(tmp_path)}
+    assert len(items) == len(PRESETS)
+    assert items["넷플릭스"]["src"] == "/static/logos/netflix.png"
+    assert items["멜론"]["src"] is None and items["멜론"]["initial"] == "멜"   # 없으면 첫 글자 동그라미
+
+
 def test_signup_then_dashboard(login, client):
     login()
     r = client.get("/dashboard")

@@ -10,7 +10,7 @@ from ..db import get_db
 from ..deps import current_user, go, page
 from ..models import PriceHistory, Subscription, User
 from ..billing import add_months
-from ..presets import PRESETS
+from ..presets import PRESETS, logo_items
 from ..security import hash_pw
 
 router = APIRouter(tags=["pages"])
@@ -38,7 +38,8 @@ HERO_VIDEO = Path("app/static/hero.mp4")
 @router.get("/")
 def index(request: Request, user: User | None = Depends(current_user)):
     # 오프닝 영상 파일이 없으면 영상 영역 없이 글자만 보여 줌
-    return go("/dashboard") if user else page(request, "index.html", None, has_video=HERO_VIDEO.exists())
+    return go("/dashboard") if user else page(request, "index.html", None,
+                                                has_video=HERO_VIDEO.exists(), logos=logo_items())
 
 
 @router.post("/demo")
