@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
@@ -60,11 +60,18 @@ def dashboard(request: Request, user: User | None = Depends(current_user),
 
 @router.get("/subscriptions/new")
 def new_form(request: Request, preset: str | None = None,
+             name: str | None = Query(None, max_length=50),
+             amount: int | None = Query(None, ge=0, le=10_000_000),
+             category: str | None = Query(None, max_length=20),
              user: User | None = Depends(current_user)):
     if not user:
         return go("/login")
     # 대시보드의 "자주 쓰는 서비스" 버튼으로 들어오면 그 서비스를 미리 선택해 둔다.
     form = {"preset": preset, "shared_count": 1, **PRESETS[preset]} if preset in PRESETS else None
+    # 구독 찾기에서 목록에 없는 서비스로 들어오면 '직접 입력'에 이름·금액·카테고리를 채워 둔다.
+    if form is None and name:
+        form = {"preset": "", "name": name, "amount": amount, "category": category or "",
+                "cycle": "month", "shared_count": 1}
     return form_page(request, user, form=form)
 
 

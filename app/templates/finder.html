@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}구독 찾기 · 구독 매니저{% endblock %}
+{% block body %}
+{# 카테고리별 동그라미 색 (로고 대신 첫 글자) #}
+{% set colors = {"영상": "#FF6B6B", "음악": "#2AC1BC", "AI": "#111111", "교육": "#FFD84D",
+                 "독서": "#8E7CC3", "쇼핑·배달": "#346AFF", "클라우드": "#5AA9E6"} %}
+<section class="hero finder-hero">
+  <h1>어떤 구독이 필요하세요?</h1>
+  <p class="lead">하고 싶은 일이나 보고 싶은 작품을 적으면 맞는 구독을 찾아 드려요.</p>
+  <form class="finder-form" method="get" action="/finder" role="search">
+    <label class="sr-only" for="q">검색어</label>
+    <input id="q" name="q" type="search" maxlength="50" value="{{ q }}" placeholder="예: 영어 공부, 오징어 게임" autocomplete="off">
+    <button class="dark">찾기</button>
+  </form>
+  <div class="finder-chips" aria-label="검색어 예시">
+    {% for s in result.suggestions %}
+    <a class="rec-chip" href="/finder?q={{ s|urlencode }}">{{ s }}</a>
+    {% endfor %}
+  </div>
+</section>
+
+{% if q %}
+<section class="finder-results" aria-live="polite">
+  <h2>'{{ q }}' 검색 결과 <small>{{ result['items']|length }}개</small></h2>
+  {% for t in result.titles %}
+  <p class="card finder-title"><span class="tag">{{ t.kind }}</span> <b>{{ t.title }}</b>, <b>{{ t.services|join(', ') }}</b>에서 볼 수 있어요.</p>
+  {% endfor %}
+
+  {% if result['items'] %}
+  <ul class="finder-grid">
+    {% for it in result['items'] %}
+    <li class="card finder-card">
+      <div class="finder-head">
+        <span class="logo-dot" style="background:{{ colors.get(it.category, '#111111') }}{{ ';color:#111' if it.category == '교육' }}" aria-hidden="true">{{ it.name[0]|upper }}</span>
+        <div><h3>{{ it.name }}</h3><span class="tag">{{ it.category }}</span></div>
+      </div>
+      <p class="finder-price"><b>월 {{ "{:,}".format(it.price) }}원</b> <small>{{ it.plan }}</small></p>
+      {% if it.rating is not none %}
+      <p class="finder-rating" aria-label="팀 평가 5점 만점에 {{ it.rating }}점">
+        <span class="stars" aria-hidden="true">{% for i in range(5) %}{{ '★' if it.rating >= i + 0.75 else '☆' }}{% endfor %}</span>
+        <b>{{ it.rating }}</b> <small>팀 평가</small></p>
+      {% endif %}
+      <p class="finder-desc">{{ it.desc }}</p>
+      <ul class="finder-reasons">{% for r in it.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+      <a class="btn dark sm" href="{{ it.add_url }}">내 구독에 추가</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty"><p><b>'{{ q }}'에 맞는 구독을 찾지 못했어요.</b><br>이런 검색어는 어때요?</p>
+    <div class="finder-chips">{% for s in result.suggestions %}<a class="rec-chip" href="/finder?q={{ s|urlencode }}">{{ s }}</a>{% endfor %}</div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<p class="hint-text finder-note">가격은 {{ result.price_date }} 기준이에요. {{ result.price_note }}<br>{{ result.rating_note }}</p>
+{% endblock %}

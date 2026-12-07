@@ -9,7 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from .db import Base, Session, engine, migrate
 from .mail import get_mail_sender, log_mail_config
 from .reminders import reminder_loop
-from .routers import api, auth, pages, reminders, subscription
+from .routers import api, auth, finder, pages, reminders, subscription
 
 
 @asynccontextmanager
@@ -36,4 +36,5 @@ app.include_router(pages.router)
 app.include_router(auth.router)
 app.include_router(subscription.router)
 app.include_router(api.router)
+app.include_router(finder.router)
 app.include_router(reminders.router)
