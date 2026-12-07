@@ -16,6 +16,8 @@
 | 가격 인상 기록 | 금액을 수정하면 이력(`price_history`)이 남고, 처음보다 오르면 대시보드에 알림 |
 | 월 예산 | 예산을 넘으면 경고, 남으면 남은 금액 표시 |
 | 해지 / 복구 | "해지하러 가기"는 DB에 저장된 해지 페이지로 이동 (주소가 없으면 해지 방법 검색). 해지 처리한 구독은 "해지한 구독"에 모이고, 언제든 다시 구독 가능 |
+| 해지 알림 메일 | 구독 추가·수정 때 **해지 예정일**(선택)을 넣으면 그날 내 계정 이메일로 서비스명·금액·해지 페이지 링크가 담긴 메일 발송. 대시보드에 "해지 예정 D-n" 표시 |
+| 이번 주 추천 | 각 구독 카드의 **✨ 추천** 버튼 → 그 구독에 맞춘 추천 팝업 (영상: 이번 주 TOP 5 + 포스터, 배달: 메뉴 사진 카드, 생성형 AI: 예시 이미지 + 복사해서 쓰는 이미지 프롬프트, 쇼핑: 혜택 체크리스트, 음악·클라우드·기타: 활용 팁). 팀이 **직접 정리한 발표용 목록**이며, 영상은 순위 고정·나머지는 매주(ISO 주차) 순서가 바뀜 |
 | 카테고리별 지출 | 카테고리별 월 지출을 막대로 표시 |
 | 데모 계정 | `POST /demo`로 예시 데이터가 들어간 계정을 만들고 로그인 (발표·테스트용, 화면에는 버튼 없음. `/docs`에서 실행 가능) |
 
@@ -36,20 +38,29 @@ app/
 ├── security.py          # 비밀번호 해시·검증
 ├── billing.py           # 가입일 → 다음 결제일 계산
 ├── presets.py           # 자주 쓰는 서비스와 참고 가격
+├── mail.py              # EmailSender(Protocol): ConsoleSender(기본) / SmtpSender, 보내는 이름·로고 첨부
+├── emails.py            # 메일 본문(텍스트 + HTML) 만들기 → templates/email/
+├── reminders.py         # 해지 알림 대상 찾기·발송(중복 방지)·매일 검사 스케줄러
+├── recommend/           # 이번 주 추천
+│   ├── providers.py     #   RecommendationProvider(Protocol), StaticProvider, TmdbVideoProvider(준비 중)
+│   └── data.json        #   추천 데이터 (코드와 분리, 영상 TOP 5는 순위 고정)
 ├── deps.py              # 공통 의존성(current_user), 화면 렌더링, 오류 메시지
 ├── schemas/             # Pydantic 스키마 = 입력 검증
 │   ├── user.py          #   UserAuth(이메일·비밀번호), BudgetIn
-│   └── subscription.py  #   SubscriptionIn(금액 ≥ 0, 주기 month|year, 날짜, URL …)
+│   ├── subscription.py  #   SubscriptionIn(금액 ≥ 0, 주기 month|year, 날짜, URL …)
+│   └── recommendation.py #  RecGroup, RecItem (추천 API 응답 스키마)
 ├── cruds/               # DB 읽기·쓰기 로직
 │   ├── user.py
 │   └── subscription.py  #   가격 이력, 해지/복구, 대시보드 합계 계산
 ├── routers/             # URL → 함수 연결 (얇게 유지)
 │   ├── pages.py         #   /, /demo
 │   ├── auth.py          #   /signup, /login, /logout
-│   └── subscription.py  #   /dashboard, /subscriptions…, /budget
+│   ├── subscription.py  #   /dashboard, /subscriptions…, /budget
+│   ├── api.py           #   JSON API: /api/subscriptions/{id}/recommendations 등 (response_model → Swagger)
+│   └── reminders.py     #   /reminders/test, /reminders/run (본인 메일 테스트·지금 확인)
 ├── templates/           # Jinja2 HTML
-└── static/style.css
-tests/                   # pytest (40개)
+└── static/           # style.css, recommend.js(카드별 추천 팝업), logo.png, favicon
+tests/                   # pytest (106개)
 ```
 
 요청 흐름: **router**가 폼 값을 받음 → **schema**(Pydantic)로 검증 → **crud**가 DB 처리 → **template**으로 화면 렌더링.
@@ -92,6 +103,92 @@ uvicorn app.main:app --reload
 
 `DATABASE_URL`이 없으면 `./dev.db`(SQLite)를 사용합니다. 서버가 시작될 때 테이블을 만들고, 예전 DB라면 `started_at` 컬럼을 추가해 기존 '다음 결제일'을 결제 기준일로 옮깁니다.
 
+## 해지 알림 메일 설정
+
+기본값은 **콘솔 모드**라서 메일을 실제로 보내지 않고 서버 로그(`docker compose logs web`)에 출력합니다.
+실제 메일을 받으려면:
+
+1. Gmail 계정에서 **2단계 인증**을 켭니다. (Google 계정 → 보안)
+2. Google 계정 → 보안 → **앱 비밀번호**에서 16자리 비밀번호를 만듭니다.
+3. 프로젝트 폴더에서 `.env.example`을 `.env`로 복사하고 값을 채웁니다. **`.env`는 커밋하지 마세요** (`.gitignore`에 들어 있음).
+   ```
+   MAIL_BACKEND=smtp
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=내주소@gmail.com
+   SMTP_PASSWORD=앱비밀번호16자리
+   MAIL_FROM="구독 매니저 <내주소@gmail.com>"
+   ```
+4. `docker compose up --build` → 대시보드의 **해지 알림 메일 → 테스트 메일**로 확인합니다.
+
+### 메일 디자인과 미리보기
+
+- 메일은 **HTML + 텍스트 대체본**(multipart/alternative)으로 보냅니다. HTML을 못 보는 메일 앱에서는 텍스트가 보여요.
+- HTML은 Gmail·네이버에서 깨지지 않도록 표(table) 레이아웃 + 인라인 CSS로 만들었고, 로고는 본문에 첨부(`cid:logo`)합니다.
+- 보내는 사람은 `구독 매니저 <내주소>`로 표시됩니다 (`MAIL_FROM`에 이름을 적으면 그 이름 사용).
+- 서비스 이름 등 사용자가 입력한 값은 Jinja2 autoescape로 이스케이프합니다.
+- 템플릿: `app/templates/email/` (`base.html`, `reminder.html`, `_button.html`), 본문 만드는 코드: `app/emails.py`
+- 대시보드의 **테스트 메일**은 실제 해지 알림과 같은 양식에 예시 구독(Netflix, 해지 설정일 = 오늘)을 넣어 보냅니다.
+- 제목의 조사(을/를)는 받침으로 자동 선택합니다. 영문 이름은 읽는 소리 기준으로 추정해요 (Netflix를, Melon을).
+- **보내지 않고 미리보기**: 로그인 후 브라우저에서 `http://localhost:8000/reminders/preview` (해지 알림), `/reminders/preview?kind=test` (테스트 메일). 대시보드 메일 패널의 **자세히**에도 링크가 있어요. 콘솔 모드에서도 됩니다.
+- 메일 안의 "대시보드" 링크 주소는 `APP_URL`(기본 `http://localhost:8000`)로 바꿀 수 있어요.
+
+### 메일이 안 올 때
+
+| 증상 | 원인과 해결 |
+|---|---|
+| 대시보드에 "⚠️ 현재 콘솔 모드", 로그에 `[메일(콘솔 모드) - 실제로 발송되지 않음]` | `.env`가 없거나 `MAIL_BACKEND=smtp`가 아니에요. 아래 "원인"에 빠진 값이 표시돼요 (`SMTP_HOST가 비어 있어요`, `SMTP_PASSWORD가 비어 있어요`) |
+| `.env`를 고쳤는데 그대로 | 컨테이너를 다시 만들어야 해요: `docker compose up -d --force-recreate web` |
+| 같은 이름이 `.env`에 두 번 | **아래쪽 값이 이겨요.** 빈 `SMTP_PASSWORD=` 줄이 위의 비밀번호를 덮어쓰지 않게 하나만 남기세요 |
+| "메일 계정 로그인 실패" | Gmail 일반 비밀번호가 아니라 **앱 비밀번호(16자리)**를 넣었는지, 2단계 인증이 켜져 있는지 확인 |
+| "메일 서버에 연결하지 못했어요" | `SMTP_HOST`/`SMTP_PORT` 확인 (Gmail: `smtp.gmail.com` / `587`) |
+| 보냈다는데 안 보임 | 스팸함 확인 |
+
+서버가 시작될 때 로그 첫 부분에 `메일: SMTP 모드 · smtp.gmail.com:587 · 내주소@gmail.com`처럼 현재 모드가 찍힙니다(비밀번호는 표시하지 않음).
+`docker compose logs web | findstr MAIL_BACKEND` (cmd / PowerShell 모두 가능) 로 확인할 수 있어요.
+정상이면 `MAIL_BACKEND=smtp host=smtp.gmail.com:587 ...`, 문제가 있으면 `MAIL_BACKEND=console reason=SMTP_PASSWORD_EMPTY [SMTP_HOST=set ... SMTP_PASSWORD=empty ...]` 처럼 어떤 값이 비었는지 보여요 (값 자체는 출력하지 않음).
+
+동작 방식: 서버가 켜질 때 1번, 이후 `REMINDER_INTERVAL_MINUTES`(기본 1440분 = 하루)마다 "해지 예정일 ≤ 오늘, 아직 알림 안 보냄, 해지 처리 안 함"인 구독을 찾아 메일을 보내고 `cancel_notified_at`에 보낸 시각을 기록합니다(중복 발송 없음). 해지 예정일을 바꾸면 기록이 지워져 새 날짜에 다시 보냅니다. 메일 서버 오류로 실패하면 기록하지 않고 다음 검사 때 다시 시도합니다. 발표 때는 대시보드의 **지금 확인** 버튼으로 바로 실행할 수 있습니다.
+
+## 이번 주 추천 구조
+
+```
+카드의 ✨ 추천 버튼 → GET /api/subscriptions/{id}/recommendations   (전체: GET /api/recommendations)
+  → Recommender (Depends(get_recommender), 테스트에서 교체 가능)
+    → 구독 종류 판별: 서비스 이름 → 카테고리 (video / delivery / ai / shopping / cloud / music / generic)
+    → 종류별 RecommendationProvider.recommend(sub, today)
+         StaticProvider   : recommend/data.json 데이터. fixed=true(영상 TOP 5)는 적힌 순서 그대로,
+                            나머지는 ISO 주차마다 돌려 5개 선택. image 파일이 있으면 URL을 함께 응답
+         TmdbVideoProvider: 외부 API 연동 자리 (아직 미구현, 실패 시 해당 구독만 오류로 표시)
+```
+
+| 환경 변수 | 기본값 | 설명 |
+|---|---|---|
+| `MAIL_BACKEND` | `console` | `smtp`로 바꾸면 실제 메일 발송 (위 설정 참고) |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_FROM` | 없음 / 587 | SMTP 서버 정보. 587은 STARTTLS, 465는 SSL |
+| `REMINDER_INTERVAL_MINUTES` | `1440` | 해지 알림 검사 주기(분) |
+| `REMINDER_SCHEDULER` | `on` | `off`면 자동 검사 끔 |
+| `RECOMMEND_VIDEO_BACKEND` | `static` | `tmdb`로 바꾸면 영상 추천을 TMDB Provider로 받음 (현재는 "준비 중" 메시지) |
+| `TMDB_API_KEY` | 없음 | TMDB 연동 시 사용할 키 |
+| `APP_URL` | `http://localhost:8000` | 메일 속 대시보드 링크 주소 |
+
+> 추천 내용은 팀이 **발표용으로 직접 정리한 목록**입니다. 실시간 순위나 실제 인기 집계가 아닙니다. 팝업 하단에도 같은 안내가 표시됩니다.
+
+**포스터 이미지 넣는 법**: `app/static/recommend/` 폴더에 아래 이름으로 저장하면 팝업에 자동으로 나옵니다 (세로 2:3 권장, 예: 400×600). 파일이 없으면 제목 첫 글자가 적힌 민트색 타일이 대신 나옵니다.
+
+| 순위 | 제목 | 파일 이름 |
+|---|---|---|
+| 1 | 굿파트너2 | `video-1.jpg` |
+| 2 | 기프트 | `video-2.jpg` |
+| 3 | 100일의 거짓말 | `video-3.jpg` |
+| 4 | 푸른길 | `video-4.jpg` |
+| 5 | 문무 | `video-5.jpg` |
+
+배달 메뉴 사진은 `delivery-1.jpg`(치킨) ~ `delivery-5.jpg`(마라탕), 640×480(4:3)입니다.
+생성형 AI 예시 이미지는 `ai-1.jpg` ~ `ai-5.jpg`(정사각형 권장)이며, 각 파일에 맞는 프롬프트는 `data.json`의 `ai` 항목에 있습니다. 파일이 없으면 대체 타일이 나와요.
+
+제목·순서·설명(`desc`)·이미지 파일 이름은 `app/recommend/data.json`에서 바꿀 수 있습니다. 이미지 저작권은 사용 목적(수업 발표)에 맞게 확인해 주세요.
+
 ## 테스트
 
 ```bash
@@ -108,6 +205,8 @@ pytest -q
 - 예산 초과 경고와 잘못된 예산 입력 처리
 - 다음 결제일 계산(월말·윤년·연결제), 예전 DB에 가입일 컬럼 자동 추가
 - 서비스 목록 선택 시 이름·카테고리·해지 주소 자동 입력
+- 해지 알림: 과거 날짜 거부, 예정일 된 구독만 발송, 한 번만 발송, 날짜 바꾸면 다시 알림, 해지 처리한 구독 제외, 발송 실패 시 다음에 재시도, 남의 구독 제외, SMTP(가짜 smtplib), 메일 HTML(필수 항목·이스케이프·텍스트 대체본·보내는 이름·로고 첨부), 미리보기 페이지
+- 이번 주 추천: 카테고리 판별, 주차별 순서 회전, 로그인·소유권 확인, 해지한 구독 제외, 외부 API 실패 시 해당 구독만 오류 표시(dependency_overrides로 가짜 Provider 주입)
 - 데모 계정 초기화
 
 ## URL 목록
@@ -125,5 +224,10 @@ pytest -q
 | POST | `/subscriptions/{id}` | 구독 수정 |
 | POST | `/subscriptions/{id}/{use\|cancel\|restore\|delete}` | 사용 기록, 해지, 복구, 삭제 |
 | POST | `/budget` | 월 예산 저장 |
+| POST | `/reminders/test` | 내 이메일로 테스트 메일 보내기 |
+| POST | `/reminders/run` | 해지 알림 검사를 지금 실행 (내 구독만) |
+| GET | `/reminders/preview?kind=reminder\|test` | 메일을 보내지 않고 HTML 디자인 미리보기 |
+| GET | `/api/recommendations` | (JSON) 해지하지 않은 내 구독별 이번 주 추천 |
+| GET | `/api/subscriptions/{id}/recommendations` | (JSON) 구독 하나의 추천. 남의 구독·해지한 구독은 404 |
 
 API 문서(Swagger UI): http://localhost:8000/docs
