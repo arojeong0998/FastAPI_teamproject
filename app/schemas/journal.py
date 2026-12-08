@@ -1,6 +1,6 @@
 """구독 일지 입력 검증. 타입마다 Pydantic 스키마를 따로 둔다.
 
-폼 값은 문자열로 들어오므로 여기서 숫자·날짜·태그 목록으로 바뀌고, 범위를 벗어나면 ValidationError.
+폼 값은 문자열로 들어오므로 여기서 숫자·날짜로 바뀌고, 범위를 벗어나면 ValidationError.
 to_record() 는 DB에 넣을 (대표 제목, 날짜, 타입별 JSON) 으로 바꾼다.
 """
 from datetime import date, datetime
@@ -10,7 +10,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class JournalBase(BaseModel):
+    """모든 타입 공통: 어느 서비스에서 남긴 기록인지 (목록에서 고르거나 직접 입력)."""
     model_config = ConfigDict(str_strip_whitespace=True, extra="ignore")
+
+    service: str = Field(min_length=1, max_length=50)
 
     @field_validator("*", mode="before")
     @classmethod
@@ -46,34 +49,12 @@ class OttEntryIn(JournalBase):
 
 
 class AiEntryIn(JournalBase):
+    title: str = Field(min_length=1, max_length=60)             # 제목 (목록·통합 조회에 보이는 이름)
     prompt: str = Field(min_length=1, max_length=2000)          # 쓴 프롬프트
-    tags: list[str] = Field(default_factory=list, max_length=5)  # 용도·태그 (쉼표로 구분해 입력)
     result: str | None = Field(None, max_length=1000)           # 결과 메모
 
-    @field_validator("tags", mode="before")
-    @classmethod
-    def split_tags(cls, v):
-        if v is None:
-            return []
-        if isinstance(v, str):
-            v = v.split(",")
-        seen = []
-        for t in (str(x).strip().lstrip("#") for x in v):
-            if t and t not in seen:
-                seen.append(t)
-        return seen
-
-    @field_validator("tags")
-    @classmethod
-    def tag_length(cls, v: list[str]) -> list[str]:
-        if any(len(t) > 20 for t in v):
-            raise ValueError("태그는 20자 이하로 써 주세요")
-        return v
-
     def to_record(self):
-        head = self.prompt.splitlines()[0]
-        title = head if len(head) <= 60 else head[:59] + "…"
-        return title, None, {"prompt": self.prompt, "tags": self.tags, "result": self.result or ""}
+        return self.title, None, {"prompt": self.prompt, "result": self.result or ""}
 
 
 class LanguageEntryIn(JournalBase):
@@ -97,6 +78,12 @@ SCHEMAS: dict[str, type[JournalBase]] = {
     "ott": OttEntryIn, "ai": AiEntryIn, "language": LanguageEntryIn, "basic": BasicEntryIn}
 
 
+def prompt_title(prompt: str, limit: int = 30) -> str:
+    """제목 칸이 생기기 전에 저장된 AI 일지용 임시 제목: 프롬프트 첫 줄 앞부분."""
+    head = (prompt or "").strip().splitlines()[0] if (prompt or "").strip() else "제목 없음"
+    return head if len(head) <= limit else head[:limit - 1] + "…"
+
+
 def parse_entry(kind: str, raw: dict) -> JournalBase:
     """타입에 맞는 스키마로 검증한다. 잘못된 값이면 pydantic.ValidationError."""
     return SCHEMAS[kind].model_validate(raw)
@@ -106,7 +93,9 @@ class JournalEntryOut(BaseModel):
     """JSON API 응답 (Swagger 표시용)."""
     model_config = ConfigDict(from_attributes=True)
     id: int
+    category: str
     kind: Literal["ott", "ai", "language", "basic"]
+    service: str
     title: str
     entry_date: date
     data: dict

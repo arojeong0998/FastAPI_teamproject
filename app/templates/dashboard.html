@@ -2,9 +2,10 @@
 {% block main_class %}wide{% endblock %}
 {% macro won(v) %}₩{{ '{:,}'.format(v) }}{% endmacro %}
 {% block body %}
+{# 제목 바로 옆에 작은 추가 버튼: 목록과 같은 왼쪽 줄에 붙여서 '이 목록에 추가'로 읽히게 #}
 <div class="dash-head">
   <h1>내 구독 <span class="count">{{ subs|length }}</span></h1>
-  <a class="btn dark add-btn" href="/subscriptions/new">＋ 구독 추가</a>
+  {% if subs %}<a class="btn dark sm head-add" href="/subscriptions/new">＋ 추가</a>{% endif %}
 </div>
 
 {# 구독 카드의 '✨ 추천' 버튼 → 그 구독의 추천만 /api/subscriptions/{id}/recommendations 로 불러와 보여 준다 (static/recommend.js) #}
@@ -36,7 +37,6 @@
         {% if s.next_billing_date %}{% set d = (s.next_billing_date - today).days %}<small>{{ '오늘 결제' if d == 0 else 'D-%d'|format(d) }} · {{ s.next_billing_date.month }}/{{ s.next_billing_date.day }}</small>{% endif %}
       </div>
       <div class="sub-actions row">
-        <a class="btn sm" href="/subscriptions/{{ s.id }}/journal">📒 일지{% if s.journal %} {{ s.journal|length }}{% endif %}</a>
         <button type="button" class="sm rec-card-btn" data-sid="{{ s.id }}" data-name="{{ s.name }}" aria-haspopup="dialog">✨ 추천</button>
         <a class="btn sm" href="/subscriptions/{{ s.id }}/edit">수정</a>
         {# 해지 주소는 DB에 저장된 값(서비스 목록에서 자동 저장). 없으면 해지 방법 검색으로 연결 #}
