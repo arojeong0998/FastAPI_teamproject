@@ -29,6 +29,8 @@ class Subscription(Base):
     status: Mapped[str] = mapped_column(String(10), default="active")    # active | canceled
     shared_count: Mapped[int] = mapped_column(default=1)
     started_at: Mapped[date | None]      # 가입일(첫 결제일). 다음 결제일은 여기서 계산
+    cancel_on: Mapped[date | None]       # 해지 예정일 (이날 해지 알림 메일)
+    cancel_notified_at: Mapped[datetime | None]  # 알림 메일 보낸 시각 (중복 발송 방지)
     cancel_url: Mapped[str | None] = mapped_column(String(500))
     last_used_at: Mapped[date] = mapped_column(default=date.today)  # 현재 사용 안 함 (기존 DB의 NOT NULL 컬럼 호환용)
     user: Mapped[User] = relationship(back_populates="subscriptions")

@@ -7,6 +7,44 @@ def test_index_shows_landing(client):
     assert "내 구독" in r.text
 
 
+def test_landing_has_opening_video(client):
+    html = client.get("/").text
+    assert 'id="intro"' in html and 'role="dialog"' in html and "건너뛰기" not in html
+    assert 'src="/static/hero.mp4"' in html and 'poster="/static/hero-poster.jpg"' in html
+    assert "muted" in html and "playsinline" in html and "prefers-reduced-motion" in html
+    assert "sessionStorage" not in html            # 첫 화면에 올 때마다 다시 재생
+    assert '"Escape"' in html and 'addEventListener("click"' in html and "v.pause()" in html   # 클릭·Esc로 닫기
+    assert 'class="logo" href="/"' in html           # 로고 = 홈 버튼
+    assert "무료로 시작하기" in html
+    assert client.get("/static/hero.mp4").status_code == 200
+
+
+def test_landing_without_video_file(client, monkeypatch):
+    from pathlib import Path
+    from app.routers import pages
+    monkeypatch.setattr(pages, "HERO_VIDEO", Path("app/static/없는파일.mp4"))
+    html = client.get("/").text
+    assert "hero.mp4" not in html and 'id="intro"' not in html and "무료로 시작하기" in html
+
+
+def test_landing_has_logo_marquee(client):
+    from app.presets import PRESETS
+    html = client.get("/").text
+    assert 'class="marquee"' in html and "marquee-track" in html
+    assert html.count('class="marquee-list"') == 2 and 'aria-hidden="true"' in html   # 두 번째 줄은 숨김
+    for name in PRESETS:                       # 모든 카테고리의 서비스가 들어감
+        assert html.count(f'<span class="logo-name">{name}</span>') == 2
+
+
+def test_logo_items_use_file_when_present(tmp_path):
+    from app.presets import PRESETS, logo_items
+    (tmp_path / "netflix.png").write_bytes(b"x")
+    items = {it["name"]: it for it in logo_items(tmp_path)}
+    assert len(items) == len(PRESETS)
+    assert items["넷플릭스"]["src"] == "/static/logos/netflix.png"
+    assert items["멜론"]["src"] is None and items["멜론"]["initial"] == "멜"   # 없으면 첫 글자 동그라미
+
+
 def test_signup_then_dashboard(login, client):
     login()
     r = client.get("/dashboard")

@@ -37,6 +37,10 @@
 <input id="started_at" type="date" name="started_at" value="{{ f.started_at if f and f.started_at else ('' if sub else today_iso) }}"></label>
 <p class="hint-text" id="next-hint">가입일과 결제 주기로 다음 결제일을 자동으로 계산해요.</p>
 
+<label>해지 예정일 (선택)
+<input type="date" name="cancel_on" min="{{ [today_iso, sub.cancel_on.isoformat()]|min if sub and sub.cancel_on else today_iso }}" value="{{ f.cancel_on if f and f.cancel_on }}"></label>
+<p class="hint-text">체험판 종료일처럼 해지하려는 날을 정해 두면, 그날 <b>{{ user.email }}</b>로 해지 알림 메일을 보내 드려요.</p>
+
 <button class="dark block">저장하기</button></form></section>
 
 <script>

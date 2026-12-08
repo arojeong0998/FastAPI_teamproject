@@ -5,6 +5,18 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg2://app:app@db:5432/subs
       SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      # 해지 알림 메일 (.env 파일에서 읽음, 없으면 콘솔 모드)
+      MAIL_BACKEND: ${MAIL_BACKEND:-console}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      REMINDER_INTERVAL_MINUTES: ${REMINDER_INTERVAL_MINUTES:-1440}
+      REMINDER_SCHEDULER: ${REMINDER_SCHEDULER:-on}
+      RECOMMEND_VIDEO_BACKEND: ${RECOMMEND_VIDEO_BACKEND:-static}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      APP_URL: ${APP_URL:-http://localhost:8000}
     depends_on:
       db:
         condition: service_healthy

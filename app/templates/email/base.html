@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ title }}</title></head>
+<body style="margin:0;padding:0;background:#F2FBFA;">
+<center style="width:100%;background:#F2FBFA;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;background:#F2FBFA;">
+<tr><td align="center" valign="top" style="padding:28px 12px;">
+  <table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0"
+         style="width:100%;max-width:560px;margin:0 auto;background:#ffffff;border:3px solid #111111;border-radius:20px;border-collapse:separate;overflow:hidden;word-break:keep-all;font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',Arial,sans-serif;color:#111111;">
+    <tr><td style="background:#2AC1BC;border-bottom:3px solid #111111;padding:18px 28px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td valign="middle" style="padding-right:10px;width:40px;"><img src="{{ logo }}" width="40" height="40" alt="" style="display:block;border:0;"></td>
+        <td valign="middle" style="font-size:22px;font-weight:800;line-height:40px;color:#111111;">구독 매니저</td>
+      </tr></table>
+    </td></tr>
+    <tr><td style="padding:40px 32px 36px 32px;">{% block body %}{% endblock %}</td></tr>
+    <tr><td align="center" style="padding:18px 24px 22px 24px;background:#FAFAFA;border-top:2px dashed #D5E6E5;font-size:13px;line-height:1.8;color:#6B7280;text-align:center;">
+      {% for line in footer %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+    </td></tr>
+  </table>
+</td></tr></table>
+</center>
+</body></html>

@@ -40,7 +40,7 @@ def page(request: Request, name: str, user: User | None, status_code: int = 200,
 FIELD_LABELS = {
     "email": "이메일", "password": "비밀번호", "name": "서비스명", "amount": "금액",
     "cycle": "결제 주기", "category": "카테고리", "shared_count": "함께 내는 인원 수",
-    "started_at": "가입일", "cancel_url": "해지 페이지 주소",
+    "started_at": "가입일", "cancel_on": "해지 예정일", "cancel_url": "해지 페이지 주소",
     "monthly_budget": "월 예산",
 }
 

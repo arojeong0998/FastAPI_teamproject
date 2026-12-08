@@ -1,6 +1,8 @@
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from ..cruds import user as user_crud
@@ -8,7 +10,7 @@ from ..db import get_db
 from ..deps import current_user, go, page
 from ..models import PriceHistory, Subscription, User
 from ..billing import add_months
-from ..presets import PRESETS
+from ..presets import PRESETS, logo_items
 from ..security import hash_pw
 
 router = APIRouter(tags=["pages"])
@@ -24,9 +26,20 @@ DEMO_ROWS = [
 ]
 
 
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    # 브라우저가 기본으로 /favicon.ico 를 찾기 때문에 루트 경로에서도 제공
+    return FileResponse("app/static/favicon.ico")
+
+
+HERO_VIDEO = Path("app/static/hero.mp4")
+
+
 @router.get("/")
 def index(request: Request, user: User | None = Depends(current_user)):
-    return go("/dashboard") if user else page(request, "index.html", None)
+    # 오프닝 영상 파일이 없으면 영상 영역 없이 글자만 보여 줌
+    return go("/dashboard") if user else page(request, "index.html", None,
+                                                has_video=HERO_VIDEO.exists(), logos=logo_items())
 
 
 @router.post("/demo")
