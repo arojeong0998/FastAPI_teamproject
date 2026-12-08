@@ -1,0 +1,33 @@
+{# 일지 기록 카드 한 장. 서비스 뱃지(넷플릭스·디즈니+ …)로 어느 서비스에서 남긴 기록인지 보여 준다.
+   next 는 삭제 후 돌아갈 주소 #}
+{% macro stars(n) %}<span class="stars" aria-label="별점 5점 만점에 {{ n }}점">{% for i in range(5) %}{{ '★' if i < n else '☆' }}{% endfor %}</span>{% endmacro %}
+{% macro entry_card(e, editing=False, next=None, color='#111111') %}
+<article class="card entry entry-{{ e.kind }}{{ ' editing' if editing }}">
+  <span class="svc-badge"><span class="logo-dot svc-dot" style="background:{{ color }}" aria-hidden="true">{{ e.service[0]|upper }}</span>{{ e.service }}<small class="svc-type">{{ e.category }}</small></span>
+  {# 모든 타입이 같은 구조: 제목 + 날짜 → 보조 줄(별점·뜻) → 본문 #}
+  <div class="entry-top">
+    <h3{{ ' lang="en"'|safe if e.kind == 'language' }}>{{ e.title or (prompt_title(e.data.prompt) if e.kind == 'ai' else '제목 없음') }}</h3>
+    <time datetime="{{ e.entry_date.isoformat() }}">{{ e.entry_date.strftime('%Y.%m.%d') }}</time>
+  </div>
+  {% if e.kind == 'ott' %}
+    <div class="entry-sub">{{ stars(e.data.rating) }}</div>
+    {% if e.data.review %}<p class="entry-body">{{ e.data.review }}</p>{% endif %}
+  {% elif e.kind == 'ai' %}
+    {% set p = e.data.prompt or '' %}
+    {% if p.count('\n') >= 3 or p|length > 160 %}
+    {# 긴 프롬프트: 3줄까지만 보이고, 누르면 펼침 (details/summary 라서 키보드로도 열림) #}
+    <details class="prompt-more"><summary><pre class="entry-prompt"><span class="clamp">{{ p }}</span></pre><span class="more-label"></span></summary></details>
+    {% else %}<pre class="entry-prompt">{{ p }}</pre>{% endif %}
+    {% if e.data.result %}<p class="entry-body"><b>결과</b> {{ e.data.result }}</p>{% endif %}
+  {% elif e.kind == 'language' %}
+    <p class="entry-sub entry-mean">{{ e.data.meaning }}</p>
+    {% if e.data.example %}<p class="entry-ex" lang="en">“{{ e.data.example }}”</p>{% endif %}
+  {% elif e.data.memo %}<p class="entry-body">{{ e.data.memo }}</p>{% endif %}
+  <div class="row entry-actions">
+    <a class="btn sm" href="/journal/{{ e.id }}/edit">수정</a>
+    <form method="post" action="/journal/{{ e.id }}/delete" onsubmit="return confirm('이 기록을 지울까요?')">
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button class="sm ghost">삭제</button></form>
+  </div>
+</article>
+{% endmacro %}

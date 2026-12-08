@@ -34,7 +34,7 @@ button.link:hover{color:#0B6B67}
 /* ---------- 대시보드 ---------- */
 .btn.sm,button.sm{min-height:38px;padding:0 14px;font-size:15px;border-width:2px}
 button.ghost{border-color:#bbb;color:#666}
-.dash-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px}
+.dash-head{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:16px}
 .dash-head h1{margin:0;font-size:36px;display:flex;align-items:center;gap:10px}
 .count{display:inline-flex;min-width:40px;height:40px;padding:0 10px;align-items:center;justify-content:center;
   border:3px solid var(--ink);border-radius:999px;background:var(--yellow);font-size:20px}
@@ -230,3 +230,118 @@ details.more summary{cursor:pointer;font-weight:700}
 .mail-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mail-btns form{margin:0}
 .dash .mail-btns button.sm{width:100%;padding:0 8px}
+
+/* ---------- 구독 찾기 ---------- */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.finder-hero{text-align:center;padding:40px 28px}
+.finder-hero h1{margin:0 0 6px}
+.finder-hero .lead{margin:0 0 20px;font-size:19px}
+.finder-form{display:flex;gap:10px;max-width:640px;margin:0 auto}
+.finder-form input{flex:1;min-width:0;min-height:52px;font-size:18px;border-radius:999px;padding:0 22px}
+.finder-form button{min-height:52px;padding:0 28px;font-size:18px}
+.finder-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.finder-chips .rec-chip{font-size:15px;padding:6px 14px}
+.finder-chips .rec-chip:hover{background:#fff}
+.finder-results h2{margin:8px 0 12px}.finder-results h2 small{display:inline;margin-left:8px;font-size:16px;color:#555}
+.finder-title{margin:0 0 12px}
+.finder-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.finder-card{display:flex;flex-direction:column;gap:8px}
+.finder-card p{margin:0}
+.finder-head{display:flex;gap:12px;align-items:center}
+.finder-head h3{margin:0;font-family:Jua,sans-serif;font-size:22px;font-weight:400;line-height:1.2}
+.finder-head .logo-dot{width:44px;height:44px;font-size:19px;flex:none}
+.finder-price b{font-size:20px}.finder-card small{display:inline;margin-left:4px;color:#555}
+.stars{color:#F5A400;letter-spacing:1px}
+.finder-desc{color:#333}
+.finder-reasons{margin:0;padding-left:18px;font-size:15px;color:#0B6B67}
+.finder-card .btn{margin-top:auto;align-self:flex-start}
+.finder-note{margin-top:8px}
+@media (max-width:560px){.finder-hero{padding:28px 16px}.finder-form button{padding:0 18px}}
+
+/* ---------- 구독 일지 ---------- */
+.journal-head .back{font-weight:700;color:#0B6B67}
+.journal-head h1{margin:6px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.journal-kind{font-family:'Noto Sans KR',sans-serif;font-size:16px;font-weight:700;padding:4px 14px;border:2px solid var(--ink);border-radius:999px;background:var(--mint)}
+.journal-sum{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:#333}
+.journal{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:20px;align-items:start}
+.journal-form{position:sticky;top:16px}
+.journal-form h2{margin:0 0 10px}
+textarea{background:#fff;border:3px solid var(--ink);border-radius:12px;padding:10px 14px;font-size:17px;font-family:inherit;resize:vertical;width:100%;box-sizing:border-box}
+.journal-form label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+.journal-form label small{display:inline;margin:0;font-weight:400}
+.rating-input{border:0;padding:0;margin:0}
+.rating-input legend{font-weight:700;padding:0;margin-bottom:2px}
+.rating-stars{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}
+.rating-input input{position:absolute;opacity:0;width:1px;height:1px}
+.rating-input label{font-size:34px;line-height:1;color:#ccc;cursor:pointer;font-weight:400}
+.rating-input input:checked ~ label,.rating-input label:hover,.rating-input label:hover ~ label{color:#F5A400}
+.rating-input input:focus-visible + label{outline:3px solid var(--mint);border-radius:6px}
+.journal-list{display:flex;flex-direction:column;gap:14px}
+.entry{display:flex;flex-direction:column;gap:8px}
+.entry.editing{background:#E6F8F7}
+.entry p{margin:0}
+.entry-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.entry-top h3{margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:22px;line-height:1.3}
+.entry-top time{margin-left:auto;color:#555;font-size:15px}
+.tag.muted{background:#eee;color:#666}
+.entry-mean{font-size:18px;font-weight:700;color:#0B6B67}
+.entry-ex{font-style:italic;color:#333}
+.entry-prompt{margin:0;padding:12px 14px;background:var(--bg);border:2px dashed var(--ink);border-radius:12px;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:16px}
+.entry-actions{gap:8px}
+.journal-empty{padding:36px 20px}
+@media (max-width:860px){.journal{grid-template-columns:1fr}.journal-form{position:static}}
+/* 전체 일지: 탭, 서비스 뱃지 */
+.journal-nav{gap:16px}
+.journal-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.journal-tab{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 18px;border:3px solid var(--ink);border-radius:999px;background:#fff;font-weight:700}
+.journal-tab .count{display:inline-flex;min-width:24px;height:24px;padding:0 6px;align-items:center;justify-content:center;border-radius:999px;background:var(--bg);border:2px solid var(--ink);font-size:13px}
+.journal-tab.on{background:var(--ink);color:#fff}
+.journal-tab.on .count{background:var(--yellow);color:var(--ink)}
+.tab-subs{gap:8px}.tab-subs>span{font-weight:700;color:#555}
+.svc-badge{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:3px 12px 3px 4px;border:2px solid var(--ink);border-radius:999px;background:var(--bg);font-weight:700;font-size:15px}
+.svc-dot{width:26px;height:26px;font-size:13px;background:var(--ink)}
+
+.head-add{min-height:40px;padding:0 16px;font-size:16px;box-shadow:3px 3px 0 var(--mint)}
+.head-add:hover{color:#fff;transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--mint)}
+@media (max-width:560px){header nav{gap:10px;font-size:15px;flex-wrap:wrap}header nav button.link{font-size:15px}}
+.entry-sub{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:-4px}
+/* 긴 프롬프트: 닫혀 있으면 3줄까지만, 누르면 전체 */
+.prompt-more summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.prompt-more summary::-webkit-details-marker{display:none}
+.prompt-more .clamp{display:block}
+.prompt-more:not([open]) .clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.more-label{align-self:flex-end;font-size:14px;font-weight:700;color:#0B6B67}
+.more-label::after{content:"더 보기 ▾"}
+.prompt-more[open] .more-label::after{content:"접기 ▴"}
+.prompt-more summary:focus-visible{outline:3px solid var(--mint);border-radius:12px}
+/* 구독 일지: 새 기록 쓰기 버튼 → 팝업(추천 팝업과 같은 rec-dialog 모양) */
+.write-btn{align-self:flex-start;min-height:50px;padding:0 24px;font-size:18px;box-shadow:3px 3px 0 var(--mint)}
+.journal-dialog form{display:flex;flex-direction:column;min-height:0;flex:1}
+.journal-dialog .rec-body{display:flex;flex-direction:column;gap:14px}
+.journal-dialog label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+.journal-dialog label small{display:inline;margin:0;font-weight:400;color:#555}
+.journal-dialog select,.journal-dialog input:not([type=radio]){width:100%;box-sizing:border-box}
+.kind-fields{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:14px;min-width:0}
+.kind-fields[hidden]{display:none}
+/* 일지 팝업은 칸이 많아 추천 팝업보다 넓게 (모바일은 아래 600px 규칙대로 전체 화면) */
+@media (min-width:601px){.journal-dialog{width:min(780px,94vw)}}
+/* 서비스 콤보박스: 입력 + ▾ 버튼 + 직접 그린 목록 */
+.combo-field{display:flex;flex-direction:column;gap:6px}
+.combo-field>label{display:block}
+.combo{position:relative}
+.journal-dialog .combo input{padding-right:52px}
+.combo-toggle{position:absolute;top:50%;right:6px;transform:translateY(-50%);min-height:36px;width:40px;padding:0;border:0;
+  background:transparent;font-size:16px;line-height:1;cursor:pointer;box-shadow:none}
+.combo-toggle[aria-pressed=true]{transform:translateY(-50%) rotate(180deg)}
+.combo-list{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 6px);max-height:240px;overflow-y:auto;margin:0;padding:6px;
+  list-style:none;background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--ink)}
+.combo-list li{padding:10px 12px;border-radius:10px;cursor:pointer;font-size:17px}
+.combo-list li.on,.combo-list li:hover{background:var(--yellow)}
+.combo-list li[aria-selected=true]{font-weight:700}
+.combo-list li[aria-selected=true]::after{content:" ✓"}
+.combo-list .combo-empty{color:#777;cursor:default;background:none !important}
+.rec-foot{flex:none;gap:10px;padding:14px 24px 20px;border-top:3px solid var(--ink)}
+.rec-foot button{min-width:110px}
+.journal-form h2{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.journal-form h2 .journal-kind{font-size:14px}
+.svc-badge .svc-type{display:inline;margin:0 0 0 4px;padding:0 8px;border-radius:999px;background:#fff;border:1px solid #bbb;font-size:12px;color:#555}

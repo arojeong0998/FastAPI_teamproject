@@ -34,13 +34,15 @@
 app/
 ├── main.py              # FastAPI 앱 생성, 미들웨어, 라우터 등록, 시작 시 테이블 생성
 ├── db.py                # DB 엔진, 세션, get_db 의존성
-├── models.py            # SQLAlchemy 모델 (User, Subscription, PriceHistory)
+├── models.py            # SQLAlchemy 모델 (User, Subscription, PriceHistory, JournalEntry)
 ├── security.py          # 비밀번호 해시·검증
 ├── billing.py           # 가입일 → 다음 결제일 계산
 ├── presets.py           # 자주 쓰는 서비스와 참고 가격, 첫 화면 로고 띠 목록(LOGOS)
 ├── mail.py              # EmailSender(Protocol): ConsoleSender(기본) / SmtpSender, 보내는 이름·로고 첨부
 ├── emails.py            # 메일 본문(텍스트 + HTML) 만들기 → templates/email/
 ├── reminders.py         # 해지 알림 대상 찾기·발송(중복 방지)·매일 검사 스케줄러
+├── journal/             # 구독 일지: kinds.py(타입 → 양식), migrate.py(예전 일지 옮기기)
+├── finder/              # 구독 찾기: search.py(FinderProvider, StaticFinder) + data.json(서비스·작품)
 ├── recommend/           # 이번 주 추천
 │   ├── providers.py     #   RecommendationProvider(Protocol), StaticProvider, TmdbVideoProvider(준비 중)
 │   └── data.json        #   추천 데이터 (코드와 분리, 영상 TOP 5는 순위 고정)
@@ -48,19 +50,24 @@ app/
 ├── schemas/             # Pydantic 스키마 = 입력 검증
 │   ├── user.py          #   UserAuth(이메일·비밀번호), BudgetIn
 │   ├── subscription.py  #   SubscriptionIn(금액 ≥ 0, 주기 month|year, 날짜, URL …)
-│   └── recommendation.py #  RecGroup, RecItem (추천 API 응답 스키마)
+│   ├── recommendation.py #  RecGroup, RecItem (추천 API 응답 스키마)
+│   ├── finder.py        #   FinderResult, FinderItem (구독 찾기 응답 스키마)
+│   └── journal.py       #   일지 타입별 입력 스키마 (OttEntryIn, AiEntryIn, LanguageEntryIn, BasicEntryIn)
 ├── cruds/               # DB 읽기·쓰기 로직
 │   ├── user.py
-│   └── subscription.py  #   가격 이력, 해지/복구, 대시보드 합계 계산
+│   ├── subscription.py  #   가격 이력, 해지/복구, 대시보드 합계 계산
+│   └── journal.py       #   내 일지 목록(타입별)·작성·수정·삭제, 요약(평균 별점)
 ├── routers/             # URL → 함수 연결 (얇게 유지)
 │   ├── pages.py         #   /, /demo
 │   ├── auth.py          #   /signup, /login, /logout
 │   ├── subscription.py  #   /dashboard, /subscriptions…, /budget
+│   ├── finder.py        #   /finder (화면), /api/finder (JSON)
+│   ├── journal.py       #   /journal… (구독 일지 탭·작성·수정·삭제), /api/journal
 │   ├── api.py           #   JSON API: /api/subscriptions/{id}/recommendations 등 (response_model → Swagger)
 │   └── reminders.py     #   /reminders/test, /reminders/run (본인 메일 테스트·지금 확인)
 ├── templates/           # Jinja2 HTML
-└── static/           # style.css, recommend.js(카드별 추천 팝업), logo.png, favicon, logos/(첫 화면 로고 띠)
-tests/                   # pytest (118개, 비동기 테스트 포함)
+└── static/           # style.css, recommend.js(카드별 추천 팝업), journal.js(일지 쓰기 팝업), logo.png, favicon, logos/(첫 화면 로고 띠)
+tests/                   # pytest (169개, 비동기 테스트 포함)
 ```
 
 요청 흐름: **router**가 폼 값을 받음 → **schema**(Pydantic)로 검증 → **crud**가 DB 처리 → **template**으로 화면 렌더링.
@@ -102,6 +109,47 @@ uvicorn app.main:app --reload
 ```
 
 `DATABASE_URL`이 없으면 `./dev.db`(SQLite)를 사용합니다. 서버가 시작될 때 테이블을 만들고, 예전 DB라면 `started_at` 컬럼을 추가해 기존 '다음 결제일'을 결제 기준일로 옮깁니다.
+
+## 구독 일지
+
+상단 메뉴의 **구독 일지**(`/journal`)에서 본 작품, 쓴 프롬프트, 배운 표현을 기록합니다. 일지는 구독과 따로 저장되어서 **구독을 해지하거나 삭제해도 남습니다.**
+
+쓰는 방법: **✏️ 새 기록 쓰기** 버튼 → 팝업이 열림 → 팝업 맨 위 드롭다운에서 구독 타입 고르기 → 같은 팝업 안에서 그 타입의 양식으로 바뀜 → 저장하면 팝업이 닫히고 그 타입 탭으로 이동.
+
+- 팝업의 처음 타입은 지금 보고 있는 탭입니다 (전체 탭이면 영상). 서비스 이름은 목록에서 고르거나 직접 입력합니다. 서비스 칸의 ▼는 값이 이미 있어도 그 타입의 전체 목록을 다시 열고, 글자를 치면 그 글자가 든 서비스만 보여 줍니다 (↑↓·Enter·Esc 키도 됨). 구독 타입을 바꾸면 서비스 칸은 비워지고 목록도 새 타입 것으로 바뀝니다. 브라우저 기본 목록(datalist)은 입력값으로 목록을 걸러서 한 번 고르면 다시 고를 수 없기 때문에 직접 만든 목록을 씁니다.
+- ✕ · 취소 · Esc · 팝업 바깥 클릭으로 닫힙니다. 휴대폰에서는 전체 화면으로 열리고 내용이 길면 가운데만 스크롤됩니다.
+- 입력이 잘못되면 팝업이 열린 채로 오류 문구와 쓴 내용이 남습니다. **수정**도 같은 팝업에 내용이 채워져 열립니다 (타입은 바꿀 수 없음).
+- 구현: 양식 4가지를 팝업 안에 모두 그려 두고 고른 타입의 `fieldset`만 보이게 합니다. 나머지는 `disabled`라 제출과 필수 입력 검사에서 빠집니다 (`app/templates/journal_all.html`, `app/static/journal.js`).
+
+| 구독 타입 | 양식 (`kind`) | 적는 칸 | 탭 위 요약 |
+|---|---|---|---|
+| 영상 | 감상 일지 (`ott`) | 서비스, 본 작품명, 별점(1~5), 감상평, 본 날짜 | 평균 별점 |
+| AI | 프롬프트 일지 (`ai`) | 서비스, 제목(60자), 프롬프트, 결과 메모 | |
+| 언어 학습 | 표현 노트 (`language`) | 서비스, 표현, 뜻, 예문 | |
+| 음악 · 쇼핑·배달 · 클라우드 · 기타 | 메모 (`basic`) | 서비스, 제목, 메모 | |
+
+- 탭은 전체 → 영상 → AI → 언어 학습 → 음악 → 쇼핑·배달 → 클라우드 → 기타 순서이고, 같은 타입의 기록을 서비스 구분 없이 최근 날짜순으로 모아 보여 줍니다. 기록마다 서비스 뱃지(넷플릭스, 디즈니+ …)가 붙습니다.
+- 서비스 이름 목록은 내 구독 중 그 타입인 것 → 예전에 쓴 이름 → 구독 찾기 데이터 순서로 추천합니다.
+- 기록 카드는 모든 타입이 같은 구조입니다: 서비스 뱃지 → 제목 + 날짜 → 별점·뜻 → 본문. 긴 프롬프트(4줄 이상 또는 160자 초과)는 3줄까지만 보이고 **더 보기**로 펼칩니다.
+- DB는 `journals` 테이블 하나입니다. 사용자(`user_id`), 타입(`category`), 양식(`kind`), 서비스 이름(`service`)을 직접 저장하고, 타입마다 다른 칸은 `data`(JSON)에 둡니다. 구독 테이블과는 연결하지 않습니다.
+- 입력 검증은 양식마다 Pydantic 스키마를 따로 둡니다 (`app/schemas/journal.py`). 잘못되면 400과 함께 입력값을 유지한 채 다시 보여 줍니다.
+- 본인 일지만 보고 고칠 수 있습니다. 남의 일지 번호로 접근하면 목록으로 돌려보냅니다.
+- **예전 DB 옮기기**: 구독에 붙어 있던 예전 일지(`journal_entries`)가 있으면 서버가 시작될 때 구독 정보로 사용자·타입·서비스 이름을 채워 `journals`로 한 번 옮깁니다 (`app/journal/migrate.py`). 예전 테이블은 지우지 않습니다.
+- 데모 계정에는 영상 3개(넷플릭스 2, 구독하지 않는 디즈니+ 1), AI 2개, 언어 학습 1개가 미리 들어 있습니다.
+- JSON: `GET /api/journal?category=영상` (Swagger `/docs`).
+
+## 구독 찾기
+
+상단 메뉴의 **구독 찾기**(`/finder`)에서 하고 싶은 일이나 보고 싶은 작품을 검색하면 맞는 구독 서비스를 보여 줍니다. 로그인하지 않아도 검색할 수 있습니다.
+
+- 예: "영어 공부" → 스픽, 듀오링고 / "오징어 게임" → 넷플릭스 / "사진 백업" → Google One, iCloud+
+- 외부 API 없이 팀이 정리한 `app/finder/data.json`(서비스 19개, 작품 19개)에서 찾습니다. 띄어쓰기·대소문자는 무시합니다.
+- 순서: 작품 이름 > 서비스 이름 > 목적 키워드 > 카테고리 점수, 같으면 팀 평가가 높은 순, 그다음 싼 순.
+- 카드에는 월 참고 가격(기준일 표시)과 **팀 평가** 별점이 나옵니다. 별점은 팀원들이 써 보고 매긴 점수이며 공식 평점이 아닙니다.
+- **내 구독에 추가**를 누르면 구독 추가 폼으로 이동합니다. 서비스 목록(presets)에 있으면 그 서비스가 선택되고, 없으면 이름·금액·카테고리가 채워진 상태로 열립니다.
+- 같은 결과를 JSON으로: `GET /api/finder?q=영어 공부` (Swagger `/docs`에 스키마 표시).
+- 추천과 같은 구조라서 `FinderProvider`(Protocol)를 구현한 다른 클래스를 `get_finder()`에 끼우면 외부 API로 바꿀 수 있습니다.
+- 데이터 고치기: `data.json`의 `services`(가격·태그·팀 평가)와 `titles`(작품 → 볼 수 있는 서비스 id)를 수정하면 됩니다.
 
 ## 첫 화면 로고 띠
 
@@ -252,15 +300,22 @@ pytest -q
 | POST | `/logout` | 로그아웃 |
 | POST | `/demo` | 데모 계정 초기화 후 로그인 |
 | GET | `/dashboard` | 대시보드 |
-| GET | `/subscriptions/new` | 구독 추가 폼 |
+| GET | `/finder?q=` | 구독 찾기 (목적·작품으로 검색, 로그인 없이 가능) |
+| GET | `/subscriptions/new` | 구독 추가 폼 (`?preset=` 또는 `?name=&amount=&category=`로 미리 채움) |
 | POST | `/subscriptions` | 구독 추가 |
 | GET | `/subscriptions/{id}/edit` | 구독 수정 폼 (가격 변동 이력 포함) |
+| GET | `/journal?tab=&write=` | 구독 일지 (타입별 탭, write=타입 이면 그 양식으로 팝업 열기) |
+| POST | `/journal` | 새 기록 |
+| GET/POST | `/journal/{id}/edit`, `/journal/{id}` | 기록 수정 |
+| POST | `/journal/{id}/delete` | 기록 삭제 |
 | POST | `/subscriptions/{id}` | 구독 수정 |
 | POST | `/subscriptions/{id}/{use\|cancel\|restore\|delete}` | 사용 기록, 해지, 복구, 삭제 |
 | POST | `/budget` | 월 예산 저장 |
 | POST | `/reminders/test` | 내 이메일로 테스트 메일 보내기 |
 | POST | `/reminders/run` | 해지 알림 검사를 지금 실행 (내 구독만) |
 | GET | `/reminders/preview?kind=reminder\|test` | 메일을 보내지 않고 HTML 디자인 미리보기 |
+| GET | `/api/finder?q=` | (JSON) 구독 찾기 결과 |
+| GET | `/api/journal?category=` | (JSON) 내 일지 목록 |
 | GET | `/api/recommendations` | (JSON) 해지하지 않은 내 구독별 이번 주 추천 |
 | GET | `/api/subscriptions/{id}/recommendations` | (JSON) 구독 하나의 추천. 남의 구독·해지한 구독은 404 |
 

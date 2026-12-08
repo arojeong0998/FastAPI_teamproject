@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 from ..cruds import user as user_crud
 from ..db import get_db
 from ..deps import current_user, go, page
-from ..models import PriceHistory, Subscription, User
+from ..models import JournalEntry, PriceHistory, Subscription, User
 from ..billing import add_months
+from ..journal.kinds import kind_of
 from ..presets import PRESETS, logo_items
 from ..security import hash_pw
 
@@ -23,6 +24,24 @@ DEMO_ROWS = [
     ("ChatGPT", 29000, "month", "AI", 1, 20, 27000),
     ("쿠팡 와우", 7890, "month", "쇼핑·배달", 1, 9, None),
     ("멜론", 10900, "month", "음악", 1, 3, None),
+]
+
+# 시연용 구독 일지: (타입, 서비스, 대표 제목, 며칠 전, 타입별 data). 구독과 따로 저장된다
+DEMO_JOURNAL = [
+    ("영상", "넷플릭스", "폭싹 속았수다", 2, {"rating": 5, "review": "가족이랑 같이 보다가 다 같이 울었다."}),
+    ("영상", "넷플릭스", "흑백요리사", 9, {"rating": 4, "review": "요리 예능인데 서바이벌 긴장감이 대단함."}),
+    ("영상", "디즈니+", "무빙", 6, {"rating": 5, "review": "구독은 끝났지만 기록은 남겨 둔 작품. 초능력 가족 이야기."}),
+    ("AI", "ChatGPT", "회의록 3줄 요약", 1,
+         {"prompt": "회의록을 결론부터 3줄로 요약해 줘\n할 일은 담당자와 마감일을 표로",
+          "result": "표로 달라고 하니 바로 공유하기 좋았다."}),
+    ("AI", "ChatGPT", "발표 대본 다듬기", 4,
+         {"prompt": "너는 대학 수업 발표 코치야. 아래 발표 대본을 5분 분량으로 다듬어 줘.\n"
+                    "1. 첫 30초 안에 문제와 해결책을 말할 것\n2. 전문 용어는 처음 나올 때 한 줄로 풀어 줄 것\n"
+                    "3. 슬라이드 번호를 [S1]처럼 표시할 것\n4. 마지막에 예상 질문 3개와 답을 붙일 것\n"
+                    "5. 문장은 짧게, 추상적인 표현은 빼고 숫자로 말할 것",
+          "result": "예상 질문이 실제 질문과 2개나 겹쳤다."}),
+    ("언어 학습", "스픽", "break the ice", 3,
+     {"meaning": "어색한 분위기를 깨다", "example": "He told a joke to break the ice."}),
 ]
 
 
@@ -63,6 +82,9 @@ def demo(request: Request, s: Session = Depends(get_db)):
                                             changed_at=datetime.now() - timedelta(days=120)))
         sub.history.append(PriceHistory(amount=amt))
         s.add(sub)
+    for category, service, title, days_ago, data in DEMO_JOURNAL:
+        user.journals.append(JournalEntry(category=category, kind=kind_of(category), service=service,
+                                          title=title, data=data, entry_date=t - timedelta(days=days_ago)))
     s.commit()
     request.session["uid"] = user.id
     return go("/dashboard")

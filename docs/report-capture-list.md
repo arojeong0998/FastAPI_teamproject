@@ -1,6 +1,6 @@
 # 보고서 캡처 목록 (구독 매니저)
 
-> 기준: `feature/reminders-recommend-ui` 브랜치의 **현재 작업 폴더** (커밋 안 한 비동기 변경 포함, 2026-12-07).
+> 기준: 1–11장은 `feature/reminders-recommend-ui`, 12–13장(구독 찾기·구독 일지)은 `feature/subscription-journal` 브랜치 (2026-12-08). 캡처는 `feature/subscription-journal`에서 하면 전부 들어 있습니다. 1–11장의 줄 번호는 이후 브랜치에서 조금 달라졌을 수 있으니 찍기 전에 확인하세요.
 > **코드를 고치면 줄 번호가 바뀝니다.** 캡처는 코드 수정을 모두 끝낸 뒤에 하세요.
 > 강의 장 번호: 3–5 Docker / 6–10 라우터·스키마·검증 / 11–12 DB·ORM / 13 비동기 / 14 테스트. `?`는 장 매핑이 확실하지 않은 항목입니다.
 > 각 캡처는 에디터의 줄 번호가 보이게 찍고, 그림 제목(캡션)은 아래 문구를 그대로 써도 됩니다.
@@ -96,7 +96,7 @@
 | 8-6 | `tests/test_api_async.py` | 61–86 | 비동기 테스트: Provider 2개가 동시에 실행되는지 시간으로 확인 | 13·14 |
 | 8-7 | `tests/test_api_async.py` | 127–162 | `httpx.MockTransport`로 TMDB 성공·401·500·시간 초과 | 13·14 |
 | 8-8 | `tests/test_reminders.py` | 15–21, 179–210 | 가짜 메일 발송기를 `dependency_overrides`로 주입 | 14 |
-| 8-9 | **화면** cmd에서 `pytest -v` | – | 마지막 줄 `116 passed` 보이게 | 14 |
+| 8-9 | **화면** cmd에서 `pytest -v` | – | 마지막 줄 `176 passed` 보이게 | 14 |
 
 ## 9. 확장 구현
 
@@ -130,6 +130,42 @@
 | 11-3 | `app/db.py` | 1–9 | DB는 동기 세션. AsyncSession 전환은 향후 과제 |
 | 11-4 | `app/db.py` | 16–35 | Alembic 대신 간이 마이그레이션 → 실제 운영이면 Alembic 필요 |
 
+## 12. 추가 기능: 구독 찾기
+
+| # | 파일 | 줄 | 보여 주는 것 | 강의 |
+|---|---|---|---|---|
+| 12-1 | `app/finder/data.json` | 앞부분 | 서비스(가격·카테고리·목적 태그)와 작품 → 서비스 데이터를 코드와 분리 | – |
+| 12-2 | `app/finder/search.py` | 24–53 | 검색어 정규화(대소문자·공백 무시), 조사 을/를, 구독 추가 링크 만들기 | – |
+| 12-3 | `app/finder/search.py` | 55–120 | `FinderProvider` Protocol과 `async def search`: 작품명 → 서비스 이름 → 목적 태그 순 점수 매기기 | 13 · 팀 방식 |
+| 12-4 | `app/finder/search.py` | 121–128 | `get_finder` 의존성 (테스트에서 바꿔 끼울 수 있게) | 6–10 |
+| 12-5 | `app/routers/finder.py` | 17–30 | `GET /api/finder`(`response_model`)와 `/finder` 화면, `Depends(get_finder)` | 6–10 |
+| 12-6 | `tests/test_finder.py` | 52–75 | 목적("영어 공부")·작품("오징어 게임")·별칭 검색 테스트 | 14 |
+| 12-7 | `tests/test_finder.py` | 108–121 | `dependency_overrides`로 가짜 Finder 주입 | 14 |
+
+## 13. 추가 기능: 구독 일지
+
+| # | 파일 | 줄 | 보여 주는 것 | 강의 |
+|---|---|---|---|---|
+| 13-1 | `app/models.py` | 67–86 | `JournalEntry`: 구독이 아니라 **사용자에 연결**, 타입마다 다른 칸은 JSON `data` | 11–12 |
+| 13-2 | `app/journal/kinds.py` | 1–34 | 구독 타입 → 양식 4가지(감상·프롬프트·표현·메모), 탭 순서 | – |
+| 13-3 | `app/schemas/journal.py` | 12–79 | 양식별 Pydantic 스키마 (별점 1~5, 미래 날짜 금지, 빈 칸 → None) | 6–10 |
+| 13-4 | `app/schemas/journal.py` | 87–90 | `parse_entry`: 타입에 맞는 스키마 고르기 | 6–10 |
+| 13-5 | `app/routers/journal.py` | 28–31 | `async def form_data`: 폼 전체를 dict로 받는 의존성 | 6–10 · 13 |
+| 13-6 | `app/routers/journal.py` | 94–109 | `POST /journal`: 타입 확인 → 검증 → 실패 시 400 + 입력 유지 → 303 | 6–10 |
+| 13-7 | `app/cruds/journal.py` | 11–48 | 타입별 목록·개수, **본인 기록만** 조회(`get_entry`), 작성·수정 | 11–12 |
+| 13-8 | `app/journal/migrate.py` | 1–39 | 예전 구독별 일지 → 새 테이블로 한 번 옮기기 (예전 테이블은 지우지 않음) | 11–12 ? |
+| 13-9 | `app/templates/journal_all.html` | 12–80 | 새 기록 쓰기 팝업: 드롭다운으로 타입 선택, 양식 4개 중 하나만 `disabled` 해제 | – |
+| 13-10 | `app/static/journal.js` | 1–60 | 팝업 열기·닫기(✕·취소·Esc·바깥), 타입 바꾸면 양식 전환·서비스 칸 비우기 | – |
+| 13-11 | `tests/test_journal.py` | 284–312 | 구독을 지워도 일지 유지, 남의 일지 차단 | 14 |
+| 13-12 | `tests/test_journal.py` | 373–397 | 예전 DB 옮기기 테스트 | 14 |
+
+## 트러블슈팅 추가
+
+| # | 파일 | 줄 | 겪은 문제 → 해결 |
+|---|---|---|---|
+| 10-6 | `app/models.py` | 67–86 | 구독을 삭제하면 일지도 같이 지워짐 → 일지를 구독이 아닌 사용자에 연결하고 서비스 이름을 직접 저장 |
+| 10-7 | `app/static/journal.js` | 39–110 | 서비스를 한 번 고르면 ▼를 눌러도 그 값만 보임(브라우저 datalist가 입력값으로 거름) → 목록을 직접 그려 항상 전체 목록 표시 |
+
 ## 화면 캡처 (코드 아님)
 
 | # | 화면 | 주소 / 방법 | 가릴 것 |
@@ -142,5 +178,9 @@
 | S-6 | 받은 해지 알림 메일 | Gmail | 받는/보내는 이메일 주소 |
 | S-7 | 서버 시작 로그 | `docker compose logs web \| findstr MAIL_BACKEND` | 이메일 주소 |
 | S-8 | 테스트 실행 결과 | `pytest -v` | – |
+| S-9 | 구독 찾기 | `/finder?q=영어 공부`, `/finder?q=오징어 게임` | – |
+| S-10 | 구독 일지 탭 (영상·AI) | `/journal?tab=영상`, `/journal?tab=AI` | 이메일 주소 |
+| S-11 | 일지 쓰기 팝업 (타입 드롭다운, 서비스 목록 펼친 상태) | `/journal` → ✏️ 새 기록 쓰기 | – |
+| S-12 | 일지 입력 오류 (팝업이 열린 채 오류 문구) | 별점 없이 기록하기 | – |
 
 **가릴 것 공통:** 실제 `.env` 파일은 캡처하지 않기. 화면·로그에 보이는 개인 이메일 주소는 가리기.

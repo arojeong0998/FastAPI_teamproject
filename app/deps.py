@@ -10,10 +10,13 @@ from sqlalchemy.orm import Session
 
 from .db import get_db
 from .models import User
+from .schemas.journal import prompt_title
 
 tpl = Jinja2Templates(directory="app/templates")
 # CSS를 고치면 주소가 바뀌도록(?v=수정시각) 해서 브라우저가 예전 CSS를 캐시로 쓰지 않게 한다.
 tpl.env.globals["css_v"] = int(os.path.getmtime("app/static/style.css"))
+# 제목 칸이 생기기 전에 저장된 AI 일지는 프롬프트 앞부분을 임시 제목으로 보여 준다
+tpl.env.globals["prompt_title"] = prompt_title
 
 
 def go(url: str) -> RedirectResponse:
@@ -42,6 +45,10 @@ FIELD_LABELS = {
     "cycle": "결제 주기", "category": "카테고리", "shared_count": "함께 내는 인원 수",
     "started_at": "가입일", "cancel_on": "해지 예정일", "cancel_url": "해지 페이지 주소",
     "monthly_budget": "월 예산",
+    # 구독 일지
+    "service": "서비스", "title": "제목", "rating": "별점", "review": "감상평", "watched_on": "본 날짜",
+    "prompt": "프롬프트", "result": "결과 메모",
+    "expression": "표현", "meaning": "뜻", "example": "예문", "memo": "메모",
 }
 
 
