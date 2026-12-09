@@ -171,9 +171,11 @@ def test_test_mail_button_console_mode_is_explicit(login, client, outbox):
     assert "잘 되어 있어요" not in outbox.outbox[0]["text"]
 
 
-def test_dashboard_panel_shows_console_warning(login, client, outbox):
+def test_dashboard_panel_hides_console_warning(login, client, outbox):
     login()
-    assert "현재 콘솔 모드" in client.get("/dashboard").text
+    page = client.get("/dashboard").text
+    assert "현재 콘솔 모드" not in page   # 빨간 안내 박스는 숨김
+    assert "● 콘솔 모드" in page          # 상태 배지는 그대로
 
 
 class FakeSmtp:

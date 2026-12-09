@@ -109,9 +109,11 @@
       </div>
       <p class="mail-desc">해지 예정일이 되면 아래 주소로 알림을 보내요.</p>
       <p class="mail-to" title="{{ user.email }}">{{ user.email }}</p>
+      {# 발표용으로 콘솔 모드 빨간 안내 박스는 잠시 숨김 (상단 '● 콘솔 모드' 배지는 유지). 다시 보이려면 주석만 풀면 돼요.
       {% if mail_backend == 'console' %}
       <p class="mail-warn">현재 콘솔 모드: 실제 메일은 발송되지 않아요. .env에 MAIL_BACKEND=smtp 설정이 필요해요.{% if mail_problem %}<small>원인: {{ mail_problem }}</small>{% endif %}</p>
       {% endif %}
+      #}
       <div class="mail-btns">
         <form method="post" action="/reminders/test"><button class="sm">테스트 메일</button></form>
         <form method="post" action="/reminders/run"><button class="sm">지금 확인</button></form>
