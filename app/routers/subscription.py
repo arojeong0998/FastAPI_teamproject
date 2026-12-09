@@ -1,3 +1,4 @@
+import os
 from datetime import date
 from typing import Literal
 
@@ -16,6 +17,18 @@ from ..schemas.subscription import SubscriptionIn
 from ..schemas.user import BudgetIn
 
 router = APIRouter(tags=["subscriptions"])
+
+
+def show_reminder_panel() -> bool:
+    """대시보드의 '해지 알림 메일' 패널을 보여줄지.
+
+    SHOW_REMINDER_PANEL=on/off 로 직접 정할 수 있고, 안 정하면
+    Render 배포(Render가 자동으로 RENDER=true 를 넣어줌)에서는 숨기고 로컬에서는 보여줘요.
+    """
+    value = (os.getenv("SHOW_REMINDER_PANEL") or "").strip().lower()
+    if value:
+        return value in ("1", "true", "on", "yes")
+    return (os.getenv("RENDER") or "").strip().lower() != "true"
 
 
 def sub_form(preset: str = Form(""), name: str = Form(""), amount: str = Form(""),
@@ -55,6 +68,7 @@ def dashboard(request: Request, user: User | None = Depends(current_user),
                 mail_backend=sender.backend, mail_desc=sender.describe(),
                 mail_problem=getattr(sender, "problem", None),
                 mail_provider=getattr(sender, "provider", ""),
+                show_mail_panel=show_reminder_panel(),
                 **sub_crud.summarize(user, subs))
 
 

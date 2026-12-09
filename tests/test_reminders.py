@@ -178,6 +178,31 @@ def test_dashboard_panel_hides_console_warning(login, client, outbox):
     assert "● 콘솔 모드" in page          # 상태 배지는 그대로
 
 
+def test_reminder_panel_hidden_on_render(login, client, outbox, monkeypatch):
+    monkeypatch.delenv("SHOW_REMINDER_PANEL", raising=False)
+    monkeypatch.setenv("RENDER", "true")          # Render가 배포 환경에 자동으로 넣는 값
+    login()
+    page = client.get("/dashboard").text
+    assert "해지 알림 메일" not in page and "테스트 메일" not in page and "지금 확인" not in page
+
+
+def test_reminder_panel_shown_locally(login, client, outbox, monkeypatch):
+    monkeypatch.delenv("SHOW_REMINDER_PANEL", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
+    login()
+    page = client.get("/dashboard").text
+    assert "해지 알림 메일" in page and "테스트 메일" in page and "지금 확인" in page
+
+
+@pytest.mark.parametrize("flag,render,shown", [
+    ("on", "true", True), ("off", "", False), ("true", "true", True), ("0", "", False)])
+def test_reminder_panel_env_override(login, client, outbox, monkeypatch, flag, render, shown):
+    monkeypatch.setenv("SHOW_REMINDER_PANEL", flag)
+    monkeypatch.setenv("RENDER", render)
+    login()
+    assert ("해지 알림 메일" in client.get("/dashboard").text) is shown
+
+
 class FakeSmtp:
     """SMTP 모드처럼 보이는 가짜 발송기."""
     backend = "smtp"

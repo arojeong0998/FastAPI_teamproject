@@ -101,6 +101,7 @@
       {% endfor %}
     </section>
     {% endif %}
+    {% if show_mail_panel %}
     <section class="card mail-card">
       <div class="mail-head">
         <h3>해지 알림 메일</h3>
@@ -119,6 +120,7 @@
         <form method="post" action="/reminders/run"><button class="sm">지금 확인</button></form>
       </div>
     </section>
+    {% endif %}
   </aside>
 </div>
 <script src="/static/recommend.js?v={{ css_v }}"></script>
